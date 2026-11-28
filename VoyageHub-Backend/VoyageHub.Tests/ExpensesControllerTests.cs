@@ -5,9 +5,9 @@ using System.Security.Claims;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Moq;
 using VoyageHub.Api.Controllers;
 using VoyageHub.Business.Dtos;
@@ -20,20 +20,21 @@ namespace VoyageHub.Tests;
 public class ExpensesControllerTests : IDisposable
 {
     private readonly Mock<IExpenseService> _expenseServiceMock;
-    private readonly Mock<IWebHostEnvironment> _environmentMock;
+    private readonly LocalFileStorage _fileStorage;
+    private readonly IConfiguration _configuration;
     private readonly string _tempDirectory;
     private readonly ExpensesController _controller;
 
     public ExpensesControllerTests()
     {
         _expenseServiceMock = new Mock<IExpenseService>();
-        _environmentMock = new Mock<IWebHostEnvironment>();
 
         _tempDirectory = Path.Combine(Path.GetTempPath(), "VoyageHubTests_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempDirectory);
-        _environmentMock.Setup(e => e.ContentRootPath).Returns(_tempDirectory);
+        _fileStorage = new LocalFileStorage(_tempDirectory);
+        _configuration = new ConfigurationBuilder().Build();
 
-        _controller = new ExpensesController(_expenseServiceMock.Object, _environmentMock.Object);
+        _controller = new ExpensesController(_expenseServiceMock.Object, _fileStorage, _configuration);
         _controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()
@@ -114,7 +115,7 @@ public class ExpensesControllerTests : IDisposable
     public async Task AttachProof_NonExistentExpense_ReturnsNotFound()
     {
         var expenseId = Guid.NewGuid();
-        var file = CreateMockFormFile("bill.png", new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+        var file = CreateMockFormFile("bill.png", new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
 
         _expenseServiceMock
             .Setup(s => s.AttachProofAsync(expenseId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
