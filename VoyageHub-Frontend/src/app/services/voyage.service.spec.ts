@@ -73,4 +73,30 @@ describe('VoyageService', () => {
     expect(r5.request.method).toBe('POST');
     r5.flush({});
   });
+
+  it('should call employee credential resend, batch CSV upload, and template download endpoints', () => {
+    service.resendEmployeeCredentials('emp-1').subscribe((res) => {
+      expect(res.id).toBe('emp-1');
+    });
+    const r1 = httpMock.expectOne((req) => req.url.endsWith('/employees/emp-1/resend-credentials'));
+    expect(r1.request.method).toBe('POST');
+    r1.flush({ id: 'emp-1', name: 'Rohan', email: 'rohan@voyagehub.in', role: 'Employee', createdAt: '2026-01-01' });
+
+    const csvFile = new File(['Name,Email,Role\nA,a@voyagehub.in,Employee'], 'employees.csv', { type: 'text/csv' });
+    service.batchUploadEmployees(csvFile).subscribe((res) => {
+      expect(res.successCount).toBe(1);
+    });
+    const r2 = httpMock.expectOne((req) => req.url.endsWith('/employees/batch-upload'));
+    expect(r2.request.method).toBe('POST');
+    expect(r2.request.body instanceof FormData).toBe(true);
+    r2.flush({ totalRows: 1, successCount: 1, failureCount: 0, errors: [] });
+
+    service.downloadEmployeeCsvTemplate().subscribe((blob) => {
+      expect(blob.size).toBeGreaterThan(0);
+    });
+    const r3 = httpMock.expectOne((req) => req.url.endsWith('/employees/csv-template'));
+    expect(r3.request.method).toBe('GET');
+    expect(r3.request.responseType).toBe('blob');
+    r3.flush(new Blob(['Name,Email,Role\n'], { type: 'text/csv' }));
+  });
 });

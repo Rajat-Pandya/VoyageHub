@@ -97,4 +97,17 @@ describe('Login', () => {
 
     expect(component.errorMessage()).toBe('Please enter your corporate email address.');
   });
+
+  it('should redirect to /change-password when user has mustChangePassword set', () => {
+    mockAuthService.loginUser.mockReturnValueOnce(of({
+      token: 'jwt-temp-token',
+      user: { ...PRESET_PERSONAS[0], mustChangePassword: true }
+    }));
+    const navSpy = vi.spyOn(router, 'navigate');
+    component.email = 'rohan.sharma@voyagehub.in';
+    component.password = TEST_CREDENTIAL;
+    component.submitLogin();
+
+    expect(navSpy).toHaveBeenCalledWith(['/change-password']);
+  });
 });

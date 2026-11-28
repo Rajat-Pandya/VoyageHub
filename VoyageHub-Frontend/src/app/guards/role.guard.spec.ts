@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { roleGuard } from './role.guard';
+import { roleGuard, changePasswordGuard } from './role.guard';
 import { AuthService, UserProfile, PRESET_PERSONAS } from '../services/auth.service';
 
 describe('roleGuard', () => {
@@ -236,6 +236,32 @@ describe('roleGuard', () => {
 
       expect(result).toBe(false);
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/change-password']);
+    });
+  });
+
+  describe('changePasswordGuard', () => {
+    const executeChangePasswordGuard = () => {
+      return runInInjectionContext(testInjector, () => {
+        return changePasswordGuard(null as any, null as any);
+      });
+    };
+
+    it('should redirect to /login and return false when unauthenticated', () => {
+      mockAuthService.currentUser.set(null);
+
+      const result = executeChangePasswordGuard();
+
+      expect(result).toBe(false);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
+    });
+
+    it('should return true when user is authenticated', () => {
+      mockAuthService.currentUser.set(PRESET_PERSONAS[0]);
+
+      const result = executeChangePasswordGuard();
+
+      expect(result).toBe(true);
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
   });
 });

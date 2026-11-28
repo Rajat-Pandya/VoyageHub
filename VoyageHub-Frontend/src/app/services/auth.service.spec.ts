@@ -133,4 +133,59 @@ describe('AuthService', () => {
       expect(service.currentUser()?.homeCity).toBe('Bengaluru (BLR)');
     });
   });
+
+  describe('changePassword', () => {
+    it('should update currentUser and sessionStorage token on success', () => {
+      service.currentUser.set({ ...PRESET_PERSONAS[0], id: 'u-1', mustChangePassword: true });
+
+      service.changePassword('TempPass1!', 'NewSecurePass1!').subscribe((res) => {
+        expect(res.success).toBe(true);
+        expect(res.user?.mustChangePassword).toBe(false);
+      });
+
+      const req = httpMock.expectOne(`${environment.apiUrl}/auth/change-password`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        userId: 'u-1',
+        currentPassword: 'TempPass1!',
+        newPassword: 'NewSecurePass1!'
+      });
+
+      req.flush({
+        success: true,
+        message: 'Password updated',
+        token: 'new-jwt-token',
+        user: { ...PRESET_PERSONAS[0], id: 'u-1', mustChangePassword: false }
+      });
+
+      expect(service.currentUser()?.mustChangePassword).toBe(false);
+      expect(service.getToken()).toBe('new-jwt-token');
+    });
+
+    it('should propagate error message when changePassword fails', () => {
+      service.currentUser.set({ ...PRESET_PERSONAS[0], id: 'u-1' });
+      let receivedError: Error | undefined;
+
+      service.changePassword('WrongPass', 'NewSecurePass1!').subscribe({
+        error: (err: Error) => {
+          receivedError = err;
+        }
+      });
+
+      const req = httpMock.expectOne(`${environment.apiUrl}/auth/change-password`);
+      req.flush({ message: 'Current password is incorrect.' }, { status: 400, statusText: 'Bad Request' });
+
+      expect(receivedError?.message).toBe('Current password is incorrect.');
+    });
+  });
+
+  describe('getToken', () => {
+    it('should return null when no token is stored and return stored token when set', () => {
+      sessionStorage.removeItem('voyage_token');
+      expect(service.getToken()).toBeNull();
+
+      sessionStorage.setItem('voyage_token', 'abc-123');
+      expect(service.getToken()).toBe('abc-123');
+    });
+  });
 });

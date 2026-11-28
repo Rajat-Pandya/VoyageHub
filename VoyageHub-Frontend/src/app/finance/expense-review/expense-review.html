@@ -241,9 +241,6 @@
                 Open in New Tab
               </a>
             </div>
-            @if (getSafeProofUrl(claim.proofPath); as safePdfUrl) {
-              <iframe [src]="safePdfUrl" title="Receipt PDF Preview" class="receipt-pdf-frame"></iframe>
-            }
           } @else {
             <div class="no-proof-banner">No receipt document attached to this claim.</div>
           }

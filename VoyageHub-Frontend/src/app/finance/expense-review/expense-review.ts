@@ -1,6 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { VoyageService, ExpenseItem } from '../../services/voyage.service';
@@ -14,7 +13,6 @@ import { getUserInitials } from '../../services/auth.service';
 })
 export class ExpenseReview implements OnInit {
   private readonly voyageService = inject(VoyageService);
-  private readonly sanitizer = inject(DomSanitizer);
   readonly getUserInitials = getUserInitials;
 
   readonly claims = signal<ExpenseItem[]>([]);
@@ -120,14 +118,6 @@ export class ExpenseReview implements OnInit {
 
   getProofUrl(proofPath?: string): string {
     return this.voyageService.getProofUrl(proofPath);
-  }
-
-  getSafeProofUrl(proofPath?: string): SafeResourceUrl | null {
-    const url = this.getProofUrl(proofPath);
-    if (!url || (!url.startsWith('https://') && !url.startsWith('http://') && !url.startsWith('/api/'))) {
-      return null;
-    }
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   }
 
   isImageProof(proofPath?: string): boolean {

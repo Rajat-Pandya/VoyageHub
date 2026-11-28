@@ -39,8 +39,15 @@ describe('EmployeeManagement', () => {
 
   const mockVoyageService = {
     getEmployees: vi.fn().mockReturnValue(of(mockEmployees)),
-    createEmployee: vi.fn().mockReturnValue(of({ success: true, message: 'Created' })),
-    updateEmployee: vi.fn().mockReturnValue(of({ success: true, message: 'Updated' })),
+    createEmployee: vi.fn().mockReturnValue(of({
+      id: 'emp-4',
+      name: 'Meera Patel',
+      email: 'meera.patel@voyagehub.in',
+      role: 'Employee',
+      temporaryPassword: 'Temp#Create123',
+      createdAt: '2026-01-04T00:00:00Z'
+    })),
+    updateEmployee: vi.fn().mockReturnValue(of({ id: 'emp-1', name: 'Rohan Sharma', email: 'rohan.sharma@voyagehub.in', role: 'Employee', createdAt: '2026-01-01' })),
     deleteEmployee: vi.fn().mockReturnValue(of({ success: true, message: 'Deleted' })),
     resendEmployeeCredentials: vi.fn().mockReturnValue(of({
       id: 'emp-1',
@@ -50,7 +57,14 @@ describe('EmployeeManagement', () => {
       credentialsEmailStatus: 'Sent',
       temporaryPassword: 'Temp#Pass12345',
       createdAt: '2026-01-01T00:00:00Z'
-    }))
+    })),
+    batchUploadEmployees: vi.fn().mockReturnValue(of({
+      totalRows: 2,
+      successCount: 2,
+      failureCount: 0,
+      errors: []
+    })),
+    downloadEmployeeCsvTemplate: vi.fn().mockReturnValue(of(new Blob(['Name,Email,Role\n'], { type: 'text/csv' })))
   };
 
   beforeEach(async () => {
@@ -145,6 +159,49 @@ describe('EmployeeManagement', () => {
       expect(component.oneTimeCredentials()?.tempPassword).toBe('Temp#Pass12345');
       component.closeOneTimeModal();
       expect(component.oneTimeCredentials()).toBeNull();
+    });
+
+    it('should create employee and display one-time temporary password modal', () => {
+      component.openAddModal();
+      component.employeeForm.name = 'Meera Patel';
+      component.employeeForm.email = 'meera.patel@voyagehub.in';
+      component.employeeForm.role = 'Employee';
+      component.saveEmployee();
+
+      expect(mockVoyageService.createEmployee).toHaveBeenCalled();
+      expect(component.showAddEditModal()).toBe(false);
+      expect(component.oneTimeCredentials()?.tempPassword).toBe('Temp#Create123');
+    });
+
+    it('should validate name and email before saving employee', () => {
+      component.openAddModal();
+      component.employeeForm.name = '  ';
+      component.saveEmployee();
+      expect(component.toastMessage()).toBe('Please enter the employee full name.');
+
+      component.employeeForm.name = 'Test User';
+      component.employeeForm.email = 'invalid-email';
+      component.saveEmployee();
+      expect(component.toastMessage()).toBe('Please enter a valid corporate email address.');
+    });
+
+    it('should handle batch CSV modal, file selection, and uploadBatchCsv', () => {
+      component.openBatchModal();
+      expect(component.showBatchModal()).toBe(true);
+
+      component.uploadBatchCsv();
+      expect(component.toastMessage()).toBe('Please select a CSV file to upload.');
+
+      const csvFile = new File(['Name,Email,Role\nA,a@voyagehub.in,Employee'], 'team.csv', { type: 'text/csv' });
+      component.onFileSelected({ target: { files: [csvFile], value: '' } } as unknown as Event);
+      expect(component.selectedCsvFile()).toBe(csvFile);
+
+      component.uploadBatchCsv();
+      expect(mockVoyageService.batchUploadEmployees).toHaveBeenCalledWith(csvFile);
+      expect(component.batchResult()?.successCount).toBe(2);
+
+      component.closeBatchModal();
+      expect(component.showBatchModal()).toBe(false);
     });
   });
 });
