@@ -467,13 +467,17 @@ export interface EmployeeItem {
   departmentName?: string;
   managerId?: string;
   managerName?: string;
+  mustChangePassword?: boolean;
+  tempPasswordExpiresAt?: string;
+  credentialsEmailStatus?: string;
+  credentialsEmailSentAt?: string;
+  temporaryPassword?: string;
   createdAt: string;
 }
 
 export interface CreateEmployeePayload {
   name: string;
   email: string;
-  password?: string;
   role: string;
   departmentId?: string;
   departmentName?: string;
@@ -490,10 +494,22 @@ export interface UpdateEmployeePayload {
   managerId?: string;
 }
 
+export interface BatchRowResult {
+  rowNumber: number;
+  name: string;
+  email: string;
+  status: string;
+  message?: string;
+  employeeId?: string;
+  credentialsEmailStatus?: string;
+  temporaryPassword?: string;
+}
+
 export interface BatchUploadResult {
   totalProcessed: number;
   successCount: number;
   failureCount: number;
   errors: string[];
   createdEmployees: EmployeeItem[];
+  rows?: BatchRowResult[];
 }

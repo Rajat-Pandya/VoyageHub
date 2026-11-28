@@ -283,18 +283,20 @@
           </select>
         </div>
 
+        @if (isEditMode()) {
         <div class="form-group">
           <label class="field-label" for="empPassword">
-            {{ isEditMode() ? 'Change Password (leave blank to keep current)' : 'Initial Password' }}
+            Change Password (leave blank to keep current)
           </label>
           <input
             id="empPassword"
             type="password"
             class="form-input"
-            placeholder="{{ isEditMode() ? 'Enter new password...' : 'Default: VoyageHub@2026' }}"
+            placeholder="Enter new password..."
             [(ngModel)]="employeeForm.password"
           />
         </div>
+        }
       </div>
 
       <div class="modal-footer">
@@ -371,9 +373,9 @@
               Download Sample Template
             </button>
           </div>
-          <code>Name,Email,Role,Department,Password</code>
+          <code>Name,Email,Role,Department</code>
           <p class="format-note">
-            Accepted roles: <em>Employee, Manager, Finance, Admin</em>. Password is optional (defaults to VoyageHub@2026).
+            Accepted roles: <em>Employee, Manager, Finance, Admin</em>. A temporary password is generated and emailed automatically.
           </p>
         </div>
 

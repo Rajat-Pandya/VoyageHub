@@ -103,10 +103,10 @@ public class EmployeesController : ControllerBase
     public IActionResult DownloadCsvTemplate()
     {
         var csvBuilder = new StringBuilder();
-        csvBuilder.AppendLine("Name,Email,Role,Department,Password");
-        csvBuilder.AppendLine("Aarav Patel,aarav.patel@voyagehub.in,Employee,Engineering,VoyageHub@2026");
-        csvBuilder.AppendLine("Priya Nair,priya.nair@voyagehub.in,Manager,Product Management,VoyageHub@2026");
-        csvBuilder.AppendLine("Vikram Mehta,vikram.mehta@voyagehub.in,Finance,Finance & Accounts,VoyageHub@2026");
+        csvBuilder.AppendLine("Name,Email,Role,Department");
+        csvBuilder.AppendLine("Aarav Patel,aarav.patel@voyagehub.in,Employee,Engineering");
+        csvBuilder.AppendLine("Priya Nair,priya.nair@voyagehub.in,Manager,Product Management");
+        csvBuilder.AppendLine("Vikram Mehta,vikram.mehta@voyagehub.in,Finance,Finance & Accounts");
 
         var bytes = Encoding.UTF8.GetBytes(csvBuilder.ToString());
         return File(bytes, "text/csv", "employees_template.csv");

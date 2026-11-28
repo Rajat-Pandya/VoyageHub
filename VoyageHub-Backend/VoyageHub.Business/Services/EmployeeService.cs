@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using VoyageHub.Business.Dtos;
 using VoyageHub.Data;
 using VoyageHub.Data.Entities;
@@ -24,17 +25,26 @@ public class EmployeeService : IEmployeeService
     private readonly IUserRepository _userRepository;
     private readonly IAuditService _auditService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ITempPasswordGenerator _tempPasswordGenerator;
+    private readonly IEmailSender _emailSender;
+    private readonly IConfiguration _configuration;
 
     public EmployeeService(
         AppDbContext context,
         IUserRepository userRepository,
         IAuditService auditService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        ITempPasswordGenerator tempPasswordGenerator,
+        IEmailSender emailSender,
+        IConfiguration configuration)
     {
         _context = context;
         _userRepository = userRepository;
         _auditService = auditService;
         _currentUserService = currentUserService;
+        _tempPasswordGenerator = tempPasswordGenerator;
+        _emailSender = emailSender;
+        _configuration = configuration;
     }
 
     public async Task<List<EmployeeDto>> GetEmployeesAsync(
@@ -97,8 +107,10 @@ public class EmployeeService : IEmployeeService
         if (string.IsNullOrWhiteSpace(name))
             return (false, "Full Name is required.", null);
 
-        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+        if (!EmailAddressValidator.TryValidate(dto.Email, out var mailbox, out _))
             return (false, "A valid email address is required.", null);
+
+        email = mailbox!.Address.ToLowerInvariant();
 
         var existingUser = await _context.Users
             .AnyAsync(u => EF.Functions.Like(u.Email, email), cancellationToken);
@@ -113,8 +125,9 @@ public class EmployeeService : IEmployeeService
             deptId = await ResolveOrCreateDepartmentIdAsync(dto.DepartmentName.Trim(), cancellationToken);
         }
 
-        var rawPassword = string.IsNullOrWhiteSpace(dto.Password) ? "VoyageHub@2026" : dto.Password.Trim();
-        var passwordHash = BCrypt.Net.BCrypt.HashPassword(rawPassword);
+        var tempPassword = _tempPasswordGenerator.Generate();
+        var passwordHash = _tempPasswordGenerator.HashPassword(tempPassword);
+        var expiresAt = _tempPasswordGenerator.GetExpiryUtc();
 
         var newUser = new User
         {
@@ -125,11 +138,16 @@ public class EmployeeService : IEmployeeService
             Role = role,
             DepartmentId = deptId,
             ManagerId = dto.ManagerId,
+            MustChangePassword = true,
+            TempPasswordExpiresAt = expiresAt,
+            CredentialsEmailStatus = "NotSent",
             CreatedAt = DateTime.UtcNow
         };
 
         await _context.Users.AddAsync(newUser, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
+
+        await SendCredentialsEmailAsync(newUser, tempPassword, cancellationToken);
 
         await _auditService.LogAsync(
             entityType: "EMPLOYEE",
@@ -137,11 +155,17 @@ public class EmployeeService : IEmployeeService
             action: "Create Employee",
             actorId: _currentUserService.UserId,
             actorName: _currentUserService.UserName ?? "System Admin",
-            changeDetail: $"Created employee account '{newUser.Name}' ({newUser.Email}) with role '{newUser.Role}'",
+            changeDetail: $"Created employee account '{newUser.Name}' ({newUser.Email}) with role '{newUser.Role}'. Credentials email status: {newUser.CredentialsEmailStatus}",
             severity: "MEDIUM",
             cancellationToken: cancellationToken);
 
+        await _context.SaveChangesAsync(cancellationToken);
+
         var created = await GetEmployeeByIdAsync(newUser.Id, cancellationToken);
+        if (created != null && ShowTempPasswordToAdmin())
+        {
+            created.TemporaryPassword = tempPassword;
+        }
         return (true, "Employee created successfully.", created);
     }
 
@@ -299,12 +323,30 @@ public class EmployeeService : IEmployeeService
         int emailCol = headers.FindIndex(h => h == "email" || h == "emailaddress" || h == "work email");
         int roleCol = headers.FindIndex(h => h == "role" || h == "designation");
         int deptCol = headers.FindIndex(h => h == "department" || h == "departmentname" || h == "dept");
-        int pwdCol = headers.FindIndex(h => h == "password" || h == "initial password");
         int mgrCol = headers.FindIndex(h => h == "manager" || h == "manageremail" || h == "manager name");
 
         if (nameCol < 0 || emailCol < 0)
         {
             result.Errors.Add("CSV must contain at least 'Name' and 'Email' columns in the header.");
+            return result;
+        }
+
+        var dataLines = new List<(int LineNumber, string Line)>();
+        int lineNumber = 1;
+        string? line;
+        while ((line = await reader.ReadLineAsync(cancellationToken)) != null)
+        {
+            lineNumber++;
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                dataLines.Add((lineNumber, line));
+            }
+        }
+
+        var maxBatchSize = int.TryParse(_configuration["Email:MaxBatchSize"], out var maxBatch) && maxBatch > 0 ? maxBatch : 50;
+        if (dataLines.Count > maxBatchSize)
+        {
+            result.Errors.Add($"CSV batch contains {dataLines.Count} rows, which exceeds Email:MaxBatchSize ({maxBatchSize}).");
             return result;
         }
 
@@ -316,88 +358,154 @@ public class EmployeeService : IEmployeeService
         var existingDepartments = await _context.Departments
             .ToListAsync(cancellationToken);
 
-        int lineNumber = 1;
-        string? line;
-        while ((line = await reader.ReadLineAsync(cancellationToken)) != null)
+        var seenEmails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var validRows = new List<(int LineNumber, string Name, string Email, string Role, string? DeptName, string? MgrVal)>();
+
+        foreach (var entry in dataLines)
         {
-            lineNumber++;
-            if (string.IsNullOrWhiteSpace(line)) continue;
-
             result.TotalProcessed++;
-            var values = ParseCsvRow(line, delimiter);
+            var values = ParseCsvRow(entry.Line, delimiter);
+            var rowName = nameCol < values.Count ? values[nameCol].Trim() : string.Empty;
+            var rawEmail = emailCol < values.Count ? values[emailCol].Trim() : string.Empty;
 
-            var name = nameCol < values.Count ? values[nameCol].Trim() : string.Empty;
-            var email = emailCol < values.Count ? values[emailCol].Trim().ToLowerInvariant() : string.Empty;
-
-            if (string.IsNullOrWhiteSpace(name))
+            if (string.IsNullOrWhiteSpace(rowName))
             {
                 result.FailureCount++;
-                result.Errors.Add($"Row {lineNumber}: Employee name is missing.");
+                var msg = $"Row {entry.LineNumber}: Employee name is missing.";
+                result.Errors.Add(msg);
+                result.Rows.Add(new BatchRowResultDto { RowNumber = entry.LineNumber, Name = rowName, Email = rawEmail, Status = "Invalid", Message = msg });
                 continue;
             }
 
-            if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+            if (!EmailAddressValidator.TryValidate(rawEmail, out var mailbox, out var emailErr))
             {
                 result.FailureCount++;
-                result.Errors.Add($"Row {lineNumber}: Invalid email '{email}'.");
+                var msg = $"Row {entry.LineNumber}: {emailErr ?? "Invalid email."}";
+                result.Errors.Add(msg);
+                result.Rows.Add(new BatchRowResultDto { RowNumber = entry.LineNumber, Name = rowName, Email = rawEmail, Status = "Invalid", Message = msg });
                 continue;
             }
 
-            if (existingEmails.Contains(email))
+            var normalizedEmail = mailbox!.Address.ToLowerInvariant();
+            if (!seenEmails.Add(normalizedEmail))
             {
                 result.FailureCount++;
-                result.Errors.Add($"Row {lineNumber}: Email '{email}' already exists.");
+                var msg = $"Row {entry.LineNumber}: Duplicate email '{normalizedEmail}' in CSV file.";
+                result.Errors.Add(msg);
+                result.Rows.Add(new BatchRowResultDto { RowNumber = entry.LineNumber, Name = rowName, Email = normalizedEmail, Status = "Skipped", Message = msg });
                 continue;
             }
 
-            var roleStr = (roleCol >= 0 && roleCol < values.Count) ? values[roleCol] : "Employee";
-            var role = NormalizeRole(roleStr);
+            if (existingEmails.Contains(normalizedEmail))
+            {
+                result.FailureCount++;
+                var msg = $"Row {entry.LineNumber}: Email '{normalizedEmail}' already exists.";
+                result.Errors.Add(msg);
+                result.Rows.Add(new BatchRowResultDto { RowNumber = entry.LineNumber, Name = rowName, Email = normalizedEmail, Status = "Skipped", Message = msg });
+                continue;
+            }
+
+            string normalizedRole = "Employee";
+            if (roleCol >= 0 && roleCol < values.Count && !string.IsNullOrWhiteSpace(values[roleCol]))
+            {
+                var rawRole = values[roleCol].Trim();
+                if (!ValidRoles.TryGetValue(rawRole, out var validRole))
+                {
+                    result.FailureCount++;
+                    var msg = $"Row {entry.LineNumber}: Invalid role '{rawRole}'.";
+                    result.Errors.Add(msg);
+                    result.Rows.Add(new BatchRowResultDto { RowNumber = entry.LineNumber, Name = rowName, Email = normalizedEmail, Status = "Invalid", Message = msg });
+                    continue;
+                }
+                normalizedRole = validRole;
+            }
+
+            string? deptName = (deptCol >= 0 && deptCol < values.Count && !string.IsNullOrWhiteSpace(values[deptCol]))
+                ? values[deptCol].Trim()
+                : null;
+
+            if (deptName != null && deptName.Length > 150)
+            {
+                result.FailureCount++;
+                var msg = $"Row {entry.LineNumber}: Department name exceeds 150 characters.";
+                result.Errors.Add(msg);
+                result.Rows.Add(new BatchRowResultDto { RowNumber = entry.LineNumber, Name = rowName, Email = normalizedEmail, Status = "Invalid", Message = msg });
+                continue;
+            }
+
+            var mgrVal = (mgrCol >= 0 && mgrCol < values.Count && !string.IsNullOrWhiteSpace(values[mgrCol]))
+                ? values[mgrCol].Trim().ToLowerInvariant()
+                : null;
+
+            validRows.Add((entry.LineNumber, rowName, normalizedEmail, normalizedRole, deptName, mgrVal));
+        }
+
+        var delayMs = int.TryParse(_configuration["Email:DelayBetweenSendsMs"], out var dMs) && dMs > 0 ? dMs : 0;
+        var showTemp = ShowTempPasswordToAdmin();
+        int sentCount = 0, failedEmailCount = 0;
+
+        for (int i = 0; i < validRows.Count; i++)
+        {
+            var row = validRows[i];
 
             Guid? deptId = null;
-            if (deptCol >= 0 && deptCol < values.Count && !string.IsNullOrWhiteSpace(values[deptCol]))
+            if (!string.IsNullOrWhiteSpace(row.DeptName))
             {
-                var deptName = values[deptCol].Trim();
-                var matchDept = existingDepartments.FirstOrDefault(d => d.Name.Equals(deptName, StringComparison.OrdinalIgnoreCase));
+                var matchDept = existingDepartments.FirstOrDefault(d => d.Name.Equals(row.DeptName, StringComparison.OrdinalIgnoreCase));
                 if (matchDept == null)
                 {
-                    matchDept = new Department { Id = Guid.NewGuid(), Name = deptName };
+                    matchDept = new Department { Id = Guid.NewGuid(), Name = row.DeptName };
                     await _context.Departments.AddAsync(matchDept, cancellationToken);
+                    await _context.SaveChangesAsync(cancellationToken);
                     existingDepartments.Add(matchDept);
                 }
                 deptId = matchDept.Id;
             }
 
             Guid? mgrId = null;
-            if (mgrCol >= 0 && mgrCol < values.Count && !string.IsNullOrWhiteSpace(values[mgrCol]))
+            if (!string.IsNullOrWhiteSpace(row.MgrVal))
             {
-                var mgrVal = values[mgrCol].Trim().ToLowerInvariant();
                 var mgrUser = await _context.Users
-                    .FirstOrDefaultAsync(u => EF.Functions.Like(u.Email, mgrVal) || EF.Functions.Like(u.Name, mgrVal), cancellationToken);
+                    .FirstOrDefaultAsync(u => EF.Functions.Like(u.Email, row.MgrVal) || EF.Functions.Like(u.Name, row.MgrVal), cancellationToken);
                 if (mgrUser != null)
                 {
                     mgrId = mgrUser.Id;
                 }
             }
 
-            var rawPwd = (pwdCol >= 0 && pwdCol < values.Count && !string.IsNullOrWhiteSpace(values[pwdCol]))
-                ? values[pwdCol].Trim()
-                : "VoyageHub@2026";
-            var passwordHash = BCrypt.Net.BCrypt.HashPassword(rawPwd);
+            var tempPassword = _tempPasswordGenerator.Generate();
+            var passwordHash = _tempPasswordGenerator.HashPassword(tempPassword);
+            var expiresAt = _tempPasswordGenerator.GetExpiryUtc();
 
             var newUser = new User
             {
                 Id = Guid.NewGuid(),
-                Name = name,
-                Email = email,
+                Name = row.Name,
+                Email = row.Email,
                 PasswordHash = passwordHash,
-                Role = role,
+                Role = row.Role,
                 DepartmentId = deptId,
                 ManagerId = mgrId,
+                MustChangePassword = true,
+                TempPasswordExpiresAt = expiresAt,
+                CredentialsEmailStatus = "NotSent",
                 CreatedAt = DateTime.UtcNow
             };
 
             await _context.Users.AddAsync(newUser, cancellationToken);
-            existingEmails.Add(email);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            var sendRes = await SendCredentialsEmailAsync(newUser, tempPassword, cancellationToken);
+            if (sendRes.Status == EmailDeliveryStatus.Sent) sentCount++;
+            else if (sendRes.Status == EmailDeliveryStatus.Failed) failedEmailCount++;
+
+            var rowStatus = sendRes.Status switch
+            {
+                EmailDeliveryStatus.Sent => "CreatedAndEmailed",
+                EmailDeliveryStatus.Failed => "CreatedEmailFailed",
+                _ => "CreatedEmailNotConfigured"
+            };
+
             result.SuccessCount++;
             result.CreatedEmployees.Add(new EmployeeDto
             {
@@ -406,24 +514,44 @@ public class EmployeeService : IEmployeeService
                 Email = newUser.Email,
                 Role = newUser.Role,
                 DepartmentId = newUser.DepartmentId,
-                DepartmentName = deptCol >= 0 && deptCol < values.Count ? values[deptCol].Trim() : null,
+                DepartmentName = row.DeptName ?? "General",
+                MustChangePassword = newUser.MustChangePassword,
+                TempPasswordExpiresAt = newUser.TempPasswordExpiresAt,
+                CredentialsEmailStatus = newUser.CredentialsEmailStatus,
+                CredentialsEmailSentAt = newUser.CredentialsEmailSentAt,
+                TemporaryPassword = showTemp ? tempPassword : null,
                 CreatedAt = newUser.CreatedAt
             });
+            result.Rows.Add(new BatchRowResultDto
+            {
+                RowNumber = row.LineNumber,
+                Name = newUser.Name,
+                Email = newUser.Email,
+                Status = rowStatus,
+                Message = sendRes.ErrorMessage,
+                EmployeeId = newUser.Id,
+                CredentialsEmailStatus = newUser.CredentialsEmailStatus,
+                TemporaryPassword = showTemp ? tempPassword : null
+            });
+
+            if (delayMs > 0 && i < validRows.Count - 1)
+            {
+                await Task.Delay(delayMs, cancellationToken);
+            }
         }
 
         if (result.SuccessCount > 0)
         {
-            await _context.SaveChangesAsync(cancellationToken);
-
             await _auditService.LogAsync(
                 entityType: "EMPLOYEE",
                 entityId: _currentUserService.UserId ?? Guid.Empty,
                 action: "Batch CSV Upload",
                 actorId: _currentUserService.UserId,
                 actorName: _currentUserService.UserName ?? "System Admin",
-                changeDetail: $"Imported {result.SuccessCount} employees from CSV batch upload ({result.FailureCount} skipped/failed)",
+                changeDetail: $"Imported {result.SuccessCount} employees from CSV ({sentCount} emailed, {failedEmailCount} email failed, {result.FailureCount} skipped/invalid)",
                 severity: "MEDIUM",
                 cancellationToken: cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
         return result;
@@ -472,8 +600,58 @@ public class EmployeeService : IEmployeeService
             DepartmentName = u.Department != null ? u.Department.Name : "General",
             ManagerId = u.ManagerId,
             ManagerName = u.Manager != null ? u.Manager.Name : null,
+            MustChangePassword = u.MustChangePassword,
+            TempPasswordExpiresAt = u.TempPasswordExpiresAt,
+            CredentialsEmailStatus = u.CredentialsEmailStatus,
+            CredentialsEmailSentAt = u.CredentialsEmailSentAt,
             CreatedAt = u.CreatedAt
         };
+    }
+
+    private async Task<EmailSendResult> SendCredentialsEmailAsync(
+        User user,
+        string tempPassword,
+        CancellationToken cancellationToken)
+    {
+        var expiresAt = user.TempPasswordExpiresAt ?? _tempPasswordGenerator.GetExpiryUtc();
+        var (subject, htmlBody, textBody) = CredentialEmailTemplate.Build(
+            user.Name,
+            user.Email,
+            tempPassword,
+            expiresAt,
+            _configuration["FrontendUrl"]);
+
+        EmailSendResult sendResult;
+        try
+        {
+            sendResult = await _emailSender.SendAsync(user.Email, subject, htmlBody, textBody, cancellationToken);
+        }
+        catch
+        {
+            sendResult = new EmailSendResult(EmailDeliveryStatus.Failed, "Email delivery failed.");
+        }
+
+        user.CredentialsEmailStatus = sendResult.Status switch
+        {
+            EmailDeliveryStatus.Sent => "Sent",
+            EmailDeliveryStatus.NotConfigured => "NotConfigured",
+            _ => "Failed"
+        };
+        user.CredentialsEmailSentAt = sendResult.Status == EmailDeliveryStatus.Sent ? DateTime.UtcNow : null;
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return sendResult;
+    }
+
+    private bool ShowTempPasswordToAdmin()
+    {
+        var raw = _configuration["Features:ShowTempPasswordToAdmin"];
+        if (bool.TryParse(raw, out var flag))
+        {
+            return flag;
+        }
+        var env = _configuration["ASPNETCORE_ENVIRONMENT"];
+        return string.Equals(env, "Development", StringComparison.OrdinalIgnoreCase);
     }
 
     private static List<string> ParseCsvRow(string row, char delimiter)

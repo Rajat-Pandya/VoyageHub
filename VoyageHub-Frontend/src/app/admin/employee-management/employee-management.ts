@@ -197,8 +197,7 @@ export class EmployeeManagement implements OnInit {
         email: this.employeeForm.email.trim(),
         role: this.employeeForm.role,
         departmentName: this.employeeForm.departmentName.trim() || undefined,
-        managerId: this.employeeForm.managerId || undefined,
-        password: this.employeeForm.password.trim() || undefined
+        managerId: this.employeeForm.managerId || undefined
       };
 
       this.voyageService.createEmployee(payload).subscribe({
@@ -312,10 +311,10 @@ export class EmployeeManagement implements OnInit {
       error: () => {
         // Fallback local download
         const csvContent =
-          'Name,Email,Role,Department,Password\n' +
-          'Aarav Patel,aarav.patel@voyagehub.in,Employee,Engineering,VoyageHub@2026\n' +
-          'Priya Nair,priya.nair@voyagehub.in,Manager,Product Management,VoyageHub@2026\n' +
-          'Vikram Mehta,vikram.mehta@voyagehub.in,Finance,Finance & Accounts,VoyageHub@2026\n';
+          'Name,Email,Role,Department\n' +
+          'Aarav Patel,aarav.patel@voyagehub.in,Employee,Engineering\n' +
+          'Priya Nair,priya.nair@voyagehub.in,Manager,Product Management\n' +
+          'Vikram Mehta,vikram.mehta@voyagehub.in,Finance,Finance & Accounts\n';
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

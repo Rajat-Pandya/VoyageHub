@@ -46,7 +46,16 @@ public static class EmailAddressValidator
         }
 
         var trimmed = address.Trim();
-        if (!MailboxAddress.TryParse(trimmed, out var mailbox) || string.IsNullOrWhiteSpace(mailbox.Address))
+        if (!MailboxAddress.TryParse(trimmed, out var mailbox) ||
+            string.IsNullOrWhiteSpace(mailbox.Address) ||
+            !mailbox.Address.Contains('@', StringComparison.Ordinal))
+        {
+            error = "Email address format is invalid.";
+            return false;
+        }
+
+        var atIdx = mailbox.Address.IndexOf('@');
+        if (atIdx <= 0 || atIdx >= mailbox.Address.Length - 1)
         {
             error = "Email address format is invalid.";
             return false;

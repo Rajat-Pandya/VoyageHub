@@ -50,7 +50,10 @@ public class EmployeeServiceTests : IDisposable
             _context,
             _userRepository,
             _auditServiceMock.Object,
-            _currentUserServiceMock.Object);
+            _currentUserServiceMock.Object,
+            new TempPasswordGenerator(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()),
+            new NoneEmailSender(),
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
     }
 
     public void Dispose()
@@ -68,8 +71,7 @@ public class EmployeeServiceTests : IDisposable
             Name = "John Doe",
             Email = "john.doe@example.com",
             Role = "Employee",
-            DepartmentName = "Sales Operations",
-            Password = "SecurePassword123!"
+            DepartmentName = "Sales Operations"
         };
 
         var (success, message, created) = await _employeeService.CreateEmployeeAsync(dto);
