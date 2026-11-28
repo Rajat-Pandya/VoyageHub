@@ -42,6 +42,16 @@ public class User
 
     public DateTime? PasswordResetTokenExpires { get; set; }
 
+    public bool MustChangePassword { get; set; } = false;
+
+    public DateTime? TempPasswordExpiresAt { get; set; }
+
+    [Required]
+    [MaxLength(20)]
+    public string CredentialsEmailStatus { get; set; } = "NotSent"; // NotSent, Sent, Failed, NotConfigured
+
+    public DateTime? CredentialsEmailSentAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<TravelRequest> TravelRequests { get; set; } = new List<TravelRequest>();

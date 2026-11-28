@@ -34,6 +34,8 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Email).IsRequired().HasMaxLength(255);
             entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(500);
             entity.Property(e => e.PasswordResetToken).HasMaxLength(255);
+            entity.Property(e => e.MustChangePassword).HasDefaultValue(false);
+            entity.Property(e => e.CredentialsEmailStatus).IsRequired().HasMaxLength(20).HasDefaultValue("NotSent");
 
             entity.HasOne(e => e.Department)
                   .WithMany(d => d.Users)
