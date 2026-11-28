@@ -6,9 +6,9 @@ using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using VoyageHub.Business.Dtos;
 using VoyageHub.Business.Services;
 
@@ -19,18 +19,15 @@ namespace VoyageHub.Api.Controllers;
 [Authorize]
 public class ExpensesController : ControllerBase
 {
-    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".pdf", ".png", ".jpg", ".jpeg", ".webp"
-    };
-
     private readonly IExpenseService _expenseService;
-    private readonly IWebHostEnvironment _environment;
+    private readonly IFileStorage _fileStorage;
+    private readonly IConfiguration _configuration;
 
-    public ExpensesController(IExpenseService expenseService, IWebHostEnvironment environment)
+    public ExpensesController(IExpenseService expenseService, IFileStorage fileStorage, IConfiguration configuration)
     {
         _expenseService = expenseService;
-        _environment = environment;
+        _fileStorage = fileStorage;
+        _configuration = configuration;
     }
 
     [HttpGet("pending")]
@@ -153,9 +150,17 @@ public class ExpensesController : ControllerBase
             return errorResult;
         }
 
-        var (success, message, proofPath) = await _expenseService.AttachProofAsync(id, relativeUrl!, cancellationToken);
+        var (success, message, _) = await _expenseService.AttachProofAsync(id, relativeUrl!, cancellationToken);
         if (!success)
         {
+            try
+            {
+                await _fileStorage.DeleteAsync(fileName!, cancellationToken);
+            }
+            catch
+            {
+                // Best-effort cleanup; never break request or log sensitive data
+            }
             return NotFound(new { message });
         }
 
@@ -176,33 +181,23 @@ public class ExpensesController : ControllerBase
             return (BadRequest(new { message = "No receipt or bill file uploaded." }), null, null);
         }
 
-        if (file.Length > 15 * 1024 * 1024)
+        await using var readStream = file.OpenReadStream();
+        var (isValid, errorMessage, blobName, contentType) = await ProofFileValidator.ValidateAndPrepareAsync(
+            file.FileName,
+            file.Length,
+            readStream,
+            _configuration,
+            cancellationToken);
+
+        if (!isValid)
         {
-            return (BadRequest(new { message = "File size exceeds the 15MB limit." }), null, null);
+            return (BadRequest(new { message = errorMessage }), null, null);
         }
 
-        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (!AllowedExtensions.Contains(ext))
-        {
-            return (BadRequest(new { message = "Only PDF and image files (.pdf, .jpg, .jpeg, .png, .webp) are allowed as proof." }), null, null);
-        }
+        await _fileStorage.SaveAsync(blobName, readStream, contentType, cancellationToken);
 
-        var receiptsDir = Path.Combine(_environment.ContentRootPath, "App_Data", "Receipts");
-        if (!Directory.Exists(receiptsDir))
-        {
-            Directory.CreateDirectory(receiptsDir);
-        }
-
-        var safeFileName = $"{Guid.NewGuid():N}_{Path.GetFileNameWithoutExtension(file.FileName).Replace(" ", "_")}{ext}";
-        var filePath = Path.Combine(receiptsDir, safeFileName);
-
-        await using (var stream = new FileStream(filePath, FileMode.Create))
-        {
-            await file.CopyToAsync(stream, cancellationToken);
-        }
-
-        var relativeUrl = $"/api/expenses/proof/{safeFileName}";
-        return (null, relativeUrl, file.FileName);
+        var relativeUrl = $"/api/expenses/proof/{blobName}";
+        return (null, relativeUrl, blobName);
     }
 
     [HttpGet("proof/{fileName}")]
@@ -212,6 +207,11 @@ public class ExpensesController : ControllerBase
         if (string.IsNullOrWhiteSpace(fileName))
         {
             return BadRequest(new { message = "File name is required." });
+        }
+
+        if (!ProofFileValidator.IsValidBlobName(fileName))
+        {
+            return BadRequest(new { message = "Invalid file name." });
         }
 
         var cleanName = Path.GetFileName(fileName);
@@ -226,25 +226,16 @@ public class ExpensesController : ControllerBase
             return Forbid();
         }
 
-        var receiptsDir = Path.Combine(_environment.ContentRootPath, "App_Data", "Receipts");
-        var filePath = Path.Combine(receiptsDir, cleanName);
-
-        if (!System.IO.File.Exists(filePath))
+        var stream = await _fileStorage.OpenReadAsync(cleanName, cancellationToken);
+        if (stream == null)
         {
             return NotFound(new { message = "Receipt document not found." });
         }
 
-        var ext = Path.GetExtension(cleanName).ToLowerInvariant();
-        var contentType = ext switch
-        {
-            ".pdf" => "application/pdf",
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".webp" => "image/webp",
-            _ => "application/octet-stream"
-        };
+        var contentType = ProofFileValidator.GetContentType(cleanName);
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Cache-Control"] = "private, no-store";
 
-        var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         return File(stream, contentType, cleanName, enableRangeProcessing: true);
     }
 

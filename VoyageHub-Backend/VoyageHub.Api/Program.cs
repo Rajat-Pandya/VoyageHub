@@ -69,6 +69,32 @@ else
     connectionString ??= "Server=(localdb)\\MSSQLLocalDB;Database=AngularAuthDb;Trusted_Connection=True;TrustServerCertificate=True;";
 }
 
+var storageProvider = builder.Configuration["Storage:Provider"]?.Trim();
+if (!builder.Environment.IsDevelopment())
+{
+    if (string.Equals(storageProvider, "AzureBlob", StringComparison.OrdinalIgnoreCase))
+    {
+        var hasStorageConn = !string.IsNullOrWhiteSpace(builder.Configuration["Storage:ConnectionString"]);
+        var hasStorageUrl = !string.IsNullOrWhiteSpace(builder.Configuration["Storage:AccountUrl"]);
+        if (!hasStorageConn && !hasStorageUrl)
+        {
+            throw new InvalidOperationException(
+                "Startup failed: AzureBlob storage requires either 'Storage:AccountUrl' or 'Storage:ConnectionString' to be configured.");
+        }
+    }
+    else if (!string.IsNullOrWhiteSpace(storageProvider) &&
+             !string.Equals(storageProvider, "Local", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException("Startup failed: Storage:Provider must be 'Local' or 'AzureBlob'.");
+    }
+}
+
+var maxProofBytes = ProofFileValidator.GetMaxFileSizeBytes(builder.Configuration);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = maxProofBytes + 65536;
+});
+
 // 1. Add DbContext with SQL Server Connection & Transient Error Resiliency
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
@@ -98,6 +124,17 @@ else if (string.Equals(emailProvider, "AzureCommunication", StringComparison.Ord
 else
 {
     builder.Services.AddScoped<IEmailSender, NoneEmailSender>();
+}
+
+if (string.Equals(storageProvider, "AzureBlob", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IFileStorage>(_ =>
+        new AzureBlobFileStorage(builder.Configuration, builder.Environment.IsDevelopment()));
+}
+else
+{
+    builder.Services.AddSingleton<IFileStorage>(_ =>
+        new LocalFileStorage(builder.Environment.ContentRootPath, builder.Configuration));
 }
 
 // Services & Repositories (All Scoped to share one AppDbContext per request)
@@ -242,6 +279,24 @@ app.UseCors("AllowAngularApp");
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? string.Empty;
+    if (HttpMethods.IsPost(context.Request.Method) &&
+        path.StartsWith("/api/expenses", StringComparison.OrdinalIgnoreCase) &&
+        (path.EndsWith("/upload-proof", StringComparison.OrdinalIgnoreCase) ||
+         path.EndsWith("/proof", StringComparison.OrdinalIgnoreCase)))
+    {
+        var bodyFeature = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (bodyFeature != null && !bodyFeature.IsReadOnly)
+        {
+            bodyFeature.MaxRequestBodySize = maxProofBytes + 65536;
+        }
+    }
+
+    await next();
+});
 
 app.Use(async (context, next) =>
 {
