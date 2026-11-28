@@ -333,7 +333,7 @@ export class VoyageService {
   isImageProof(proofPath?: string): boolean {
     if (!proofPath) return false;
     const clean = proofPath.split('?')[0].toLowerCase();
-    return clean.endsWith('.png') || clean.endsWith('.jpg') || clean.endsWith('.jpeg') || clean.endsWith('.webp');
+    return clean.endsWith('.png') || clean.endsWith('.jpg') || clean.endsWith('.jpeg');
   }
 
   isPdfProof(proofPath?: string): boolean {

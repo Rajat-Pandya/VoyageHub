@@ -173,9 +173,9 @@ describe('RequestDetail', () => {
 
     const file = new File(['abc'], 'receipt.pdf', { type: 'application/pdf' });
     component.onProofFileChange({ target: { files: [file] } } as unknown as Event);
-    mockVoyageService.uploadExpenseProof.mockReturnValueOnce(throwError(() => new Error('Upload err')));
+    mockVoyageService.uploadExpenseProof.mockReturnValueOnce(throwError(() => ({ error: { message: 'File content does not match the allowed file signature.' } })));
     component.submitExpenseSubmit();
-    expect(window.alert).toHaveBeenCalled();
+    expect(component.toastMessage()).toBe('File content does not match the allowed file signature.');
 
     component.removeProofFile();
     mockVoyageService.submitExpense.mockReturnValueOnce(throwError(() => ({ error: { message: 'Post err' } })));
@@ -186,7 +186,7 @@ describe('RequestDetail', () => {
     component.onAttachFileChange({ target: { files: [file] } } as unknown as Event);
     mockVoyageService.attachExpenseProof.mockReturnValueOnce(throwError(() => ({ error: { message: 'Attach err' } })));
     component.submitAttachProof();
-    expect(mockVoyageService.attachExpenseProof).toHaveBeenCalled();
+    expect(component.toastMessage()).toBe('Attach err');
 
     component.openSegmentModal();
     component.closeSegmentModal();

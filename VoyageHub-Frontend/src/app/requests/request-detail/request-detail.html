@@ -618,11 +618,11 @@
                 <input
                   id="expProofFile"
                   type="file"
-                  accept=".pdf,image/png,image/jpeg,image/webp"
+                  accept=".pdf,image/png,image/jpeg"
                   class="file-input-control"
                   (change)="onProofFileChange($event)"
                 />
-                <span class="proof-upload-hint">Upload invoice, boarding pass, hotel folio, or GST bill (Max 15MB)</span>
+                <span class="proof-upload-hint">Upload invoice, boarding pass, hotel folio, or GST bill (PDF, PNG, JPG, JPEG — Max 5 MB)</span>
               </div>
 
               @if (selectedProofFileName()) {
@@ -761,10 +761,11 @@
               <input
                 id="attachProofInput"
                 type="file"
-                accept=".pdf,image/png,image/jpeg,image/webp"
+                accept=".pdf,image/png,image/jpeg"
                 class="file-input-control"
                 (change)="onAttachFileChange($event)"
               />
+              <span class="proof-upload-hint">Allowed: PDF, PNG, JPG, JPEG (Max 5 MB)</span>
             </div>
           </div>
           <div class="modal-footer">

@@ -360,9 +360,9 @@ export class RequestDetail implements OnInit {
           this.isUploadingProof.set(false);
           this.executeExpensePost(d, uploadRes.proofPath);
         },
-        error: () => {
+        error: (err: any) => {
           this.isUploadingProof.set(false);
-          alert('Failed to upload proof file. Please try again.');
+          this.showToast(err?.error?.message || 'Failed to upload proof file. Please try again.');
         }
       });
     } else {
@@ -449,9 +449,10 @@ export class RequestDetail implements OnInit {
         this.closeAttachProofModal();
         this.loadDetail(d.id);
       },
-      error: () => {
+      error: (err: any) => {
         this.isUploadingProof.set(false);
         this.closeAttachProofModal();
+        this.showToast(err?.error?.message || 'Failed to upload proof file. Please try again.');
       }
     });
   }
