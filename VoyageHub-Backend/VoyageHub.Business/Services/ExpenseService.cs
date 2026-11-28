@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
@@ -15,15 +16,18 @@ public class ExpenseService : IExpenseService
     private readonly IExpenseRepository _expenseRepository;
     private readonly IAuditService _auditService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IFileStorage _fileStorage;
 
     public ExpenseService(
         IExpenseRepository expenseRepository,
         IAuditService auditService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IFileStorage? fileStorage = null)
     {
         _expenseRepository = expenseRepository;
         _auditService = auditService;
         _currentUserService = currentUserService;
+        _fileStorage = fileStorage ?? NullFileStorage.Instance;
     }
 
     public async Task<ExpenseReviewSummaryDto> GetPendingSummaryAsync(string? category, bool? highPriorityOnly, CancellationToken cancellationToken = default)
@@ -394,6 +398,7 @@ public class ExpenseService : IExpenseService
             return (false, "Expenses can only be resubmitted for Approved travel requests.", null);
         }
 
+        string? oldProofPath = null;
         if (dto != null)
         {
             if (dto.Amount > 0)
@@ -410,6 +415,7 @@ public class ExpenseService : IExpenseService
             }
             if (!string.IsNullOrWhiteSpace(dto.ProofPath))
             {
+                oldProofPath = expense.ProofPath;
                 expense.ProofPath = dto.ProofPath.Trim();
             }
         }
@@ -429,6 +435,7 @@ public class ExpenseService : IExpenseService
             cancellationToken: cancellationToken);
 
         await _expenseRepository.SaveChangesAsync(cancellationToken);
+        await TryDeleteOldProofAsync(oldProofPath, expense.ProofPath, cancellationToken);
         return (true, "Expense claim resubmitted for Finance review.", expense);
     }
 
@@ -503,6 +510,7 @@ public class ExpenseService : IExpenseService
             return (false, "You can only attach proof to your own expense claims.", null);
         }
 
+        var oldProofPath = expense.ProofPath;
         expense.ProofPath = proofPath;
         await _expenseRepository.SaveChangesAsync(cancellationToken);
 
@@ -516,7 +524,29 @@ public class ExpenseService : IExpenseService
             severity: "LOW",
             cancellationToken: cancellationToken);
 
+        await TryDeleteOldProofAsync(oldProofPath, proofPath, cancellationToken);
         return (true, "Proof document attached successfully.", proofPath);
+    }
+
+    private async Task TryDeleteOldProofAsync(string? oldProofPath, string? newProofPath, CancellationToken cancellationToken)
+    {
+        var oldBlob = Path.GetFileName(oldProofPath?.Trim() ?? string.Empty);
+        var newBlob = Path.GetFileName(newProofPath?.Trim() ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(oldBlob) ||
+            string.Equals(oldBlob, newBlob, StringComparison.OrdinalIgnoreCase) ||
+            !ProofFileValidator.IsValidBlobName(oldBlob))
+        {
+            return;
+        }
+
+        try
+        {
+            await _fileStorage.DeleteAsync(oldBlob, cancellationToken);
+        }
+        catch
+        {
+            // Best-effort cleanup; never break the request or log sensitive data
+        }
     }
 
     public async Task<Expense?> GetExpenseByProofFileNameAsync(string fileName, CancellationToken cancellationToken = default)
