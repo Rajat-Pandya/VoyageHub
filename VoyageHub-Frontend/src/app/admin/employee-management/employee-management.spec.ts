@@ -41,7 +41,16 @@ describe('EmployeeManagement', () => {
     getEmployees: vi.fn().mockReturnValue(of(mockEmployees)),
     createEmployee: vi.fn().mockReturnValue(of({ success: true, message: 'Created' })),
     updateEmployee: vi.fn().mockReturnValue(of({ success: true, message: 'Updated' })),
-    deleteEmployee: vi.fn().mockReturnValue(of({ success: true, message: 'Deleted' }))
+    deleteEmployee: vi.fn().mockReturnValue(of({ success: true, message: 'Deleted' })),
+    resendEmployeeCredentials: vi.fn().mockReturnValue(of({
+      id: 'emp-1',
+      name: 'Rohan Sharma',
+      email: 'rohan.sharma@voyagehub.in',
+      role: 'Employee',
+      credentialsEmailStatus: 'Sent',
+      temporaryPassword: 'Temp#Pass12345',
+      createdAt: '2026-01-01T00:00:00Z'
+    }))
   };
 
   beforeEach(async () => {
@@ -128,6 +137,14 @@ describe('EmployeeManagement', () => {
       expect(component.editingId()).toBe('emp-1');
       expect(component.employeeForm.name).toBe('Rohan Sharma');
       expect(component.employeeForm.email).toBe('rohan.sharma@voyagehub.in');
+    });
+
+    it('should show one-time temporary password modal on resendCredentials', () => {
+      component.resendCredentials(mockEmployees[0]);
+      expect(mockVoyageService.resendEmployeeCredentials).toHaveBeenCalledWith('emp-1');
+      expect(component.oneTimeCredentials()?.tempPassword).toBe('Temp#Pass12345');
+      component.closeOneTimeModal();
+      expect(component.oneTimeCredentials()).toBeNull();
     });
   });
 });

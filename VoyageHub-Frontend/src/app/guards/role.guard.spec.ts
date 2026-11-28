@@ -224,4 +224,18 @@ describe('roleGuard', () => {
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard']);
     });
   });
+
+  describe('When mustChangePassword is true', () => {
+    it('should redirect to /change-password and block the route', () => {
+      mockAuthService.currentUser.set({
+        ...PRESET_PERSONAS[0],
+        mustChangePassword: true
+      });
+
+      const result = executeGuard(['Employee']);
+
+      expect(result).toBe(false);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/change-password']);
+    });
+  });
 });
