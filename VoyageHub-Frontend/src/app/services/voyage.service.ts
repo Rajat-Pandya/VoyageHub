@@ -392,6 +392,10 @@ export class VoyageService {
     return this.http.delete(`${this.baseUrl}/employees/${id}`);
   }
 
+  resendEmployeeCredentials(id: string): Observable<EmployeeItem> {
+    return this.http.post<EmployeeItem>(`${this.baseUrl}/employees/${id}/resend-credentials`, {});
+  }
+
   batchUploadEmployees(file: File): Observable<BatchUploadResult> {
     const formData = new FormData();
     formData.append('file', file, file.name);

@@ -15,4 +15,5 @@ public interface IEmployeeService
     Task<(bool Success, string Message, EmployeeDto? Employee)> UpdateEmployeeAsync(Guid id, UpdateEmployeeDto dto, CancellationToken cancellationToken = default);
     Task<(bool Success, string Message)> DeleteEmployeeAsync(Guid id, CancellationToken cancellationToken = default);
     Task<BatchUploadResultDto> BatchUploadCsvAsync(Stream csvStream, CancellationToken cancellationToken = default);
+    Task<(bool Success, string Message, EmployeeDto? Employee)> ResendCredentialsAsync(Guid id, CancellationToken cancellationToken = default);
 }

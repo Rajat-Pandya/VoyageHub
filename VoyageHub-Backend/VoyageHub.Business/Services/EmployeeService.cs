@@ -169,6 +169,51 @@ public class EmployeeService : IEmployeeService
         return (true, "Employee created successfully.", created);
     }
 
+    public async Task<(bool Success, string Message, EmployeeDto? Employee)> ResendCredentialsAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users
+            .Include(u => u.Department)
+            .Include(u => u.Manager)
+            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+
+        if (user == null)
+        {
+            return (false, "Employee not found.", null);
+        }
+
+        var tempPassword = _tempPasswordGenerator.Generate();
+        user.PasswordHash = _tempPasswordGenerator.HashPassword(tempPassword);
+        user.MustChangePassword = true;
+        user.TempPasswordExpiresAt = _tempPasswordGenerator.GetExpiryUtc();
+        user.CredentialsEmailStatus = "NotSent";
+        user.CredentialsEmailSentAt = null;
+        await _context.SaveChangesAsync(cancellationToken);
+
+        await SendCredentialsEmailAsync(user, tempPassword, cancellationToken);
+
+        await _auditService.LogAsync(
+            entityType: "EMPLOYEE",
+            entityId: user.Id,
+            action: "Resend Credentials",
+            actorId: _currentUserService.UserId,
+            actorName: _currentUserService.UserName ?? "System Admin",
+            changeDetail: $"Reissued temporary credentials for '{user.Name}' ({user.Email}). Credentials email status: {user.CredentialsEmailStatus}",
+            severity: "MEDIUM",
+            cancellationToken: cancellationToken);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        var dto = MapToDto(user);
+        if (ShowTempPasswordToAdmin())
+        {
+            dto.TemporaryPassword = tempPassword;
+        }
+
+        return (true, "Temporary credentials reissued.", dto);
+    }
+
     public async Task<(bool Success, string Message, EmployeeDto? Employee)> UpdateEmployeeAsync(
         Guid id,
         UpdateEmployeeDto dto,

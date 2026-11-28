@@ -54,6 +54,10 @@ public class EmployeesController : ControllerBase
         {
             return BadRequest(new { message });
         }
+        if (!string.IsNullOrEmpty(employee?.TemporaryPassword))
+        {
+            Response.Headers["Cache-Control"] = "no-store";
+        }
         return CreatedAtAction(nameof(GetEmployeeById), new { id = employee!.Id }, employee);
     }
 
@@ -96,7 +100,28 @@ public class EmployeesController : ControllerBase
 
         using var stream = uploadFile.OpenReadStream();
         var result = await _employeeService.BatchUploadCsvAsync(stream, cancellationToken);
+        if (result.CreatedEmployees.Exists(e => !string.IsNullOrEmpty(e.TemporaryPassword)))
+        {
+            Response.Headers["Cache-Control"] = "no-store";
+        }
         return Ok(result);
+    }
+
+    [HttpPost("{id}/resend-credentials")]
+    public async Task<ActionResult<EmployeeDto>> ResendCredentials(Guid id, CancellationToken cancellationToken)
+    {
+        var (success, message, employee) = await _employeeService.ResendCredentialsAsync(id, cancellationToken);
+        if (!success)
+        {
+            return NotFound(new { message });
+        }
+
+        if (!string.IsNullOrEmpty(employee?.TemporaryPassword))
+        {
+            Response.Headers["Cache-Control"] = "no-store";
+        }
+
+        return Ok(employee);
     }
 
     [HttpGet("csv-template")]

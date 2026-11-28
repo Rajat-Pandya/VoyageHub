@@ -137,13 +137,14 @@
             <th>DEPARTMENT</th>
             <th>REPORTING MANAGER</th>
             <th>ONBOARDED</th>
+            <th>EMAIL STATUS</th>
             <th class="actions-col">ACTIONS</th>
           </tr>
         </thead>
         <tbody>
           @if (filteredEmployees().length === 0) {
             <tr>
-              <td colspan="6" class="empty-row">
+              <td colspan="7" class="empty-row">
                 <div class="empty-state">
                   <p>No employee records matched your search or filter criteria.</p>
                 </div>
@@ -182,8 +183,24 @@
               <td>
                 <span class="date-cell">{{ emp.createdAt | date:'mediumDate' }}</span>
               </td>
+              <td>
+                <span class="role-badge">{{ emp.credentialsEmailStatus || 'NotSent' }}</span>
+              </td>
               <td class="actions-col">
                 <div class="table-actions-cell">
+                  <button
+                    type="button"
+                    class="edit-icon-btn"
+                    [disabled]="resendingId() === emp.id"
+                    (click)="resendCredentials(emp)"
+                    title="Resend Credentials"
+                    aria-label="Resend Credentials"
+                  >
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                      <polyline points="22,6 12,13 2,6"/>
+                    </svg>
+                  </button>
                   <button
                     type="button"
                     class="edit-icon-btn"
@@ -309,6 +326,26 @@
   </div>
 }
 
+<!-- One-Time Temporary Password Dialog -->
+@if (oneTimeCredentials()) {
+  <div class="modal-backdrop">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Temporary Credentials">
+      <div class="modal-header">
+        <h3>Temporary Credentials (Shown Once)</h3>
+        <button type="button" class="close-btn" (click)="closeOneTimeModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>This temporary password is shown only once. Share it securely if email delivery is unavailable.</p>
+        <p><strong>Employee:</strong> {{ oneTimeCredentials()!.name }} ({{ oneTimeCredentials()!.email }})</p>
+        <p><strong>Temporary Password:</strong> <code>{{ oneTimeCredentials()!.tempPassword }}</code></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-dark" (click)="closeOneTimeModal()">Done</button>
+      </div>
+    </div>
+  </div>
+}
+
 <!-- Modal 2: Delete Employee Confirmation Modal -->
 @if (showDeleteModal()) {
   <div class="modal-backdrop fade-in" (click)="closeDeleteModal()" (keydown.escape)="closeDeleteModal()">
@@ -341,6 +378,26 @@
         <button type="button" class="btn-danger" [disabled]="isDeleting()" (click)="confirmDelete()">
           {{ isDeleting() ? 'Deleting...' : 'Delete Employee' }}
         </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- One-Time Temporary Password Dialog -->
+@if (oneTimeCredentials()) {
+  <div class="modal-backdrop">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Temporary Credentials">
+      <div class="modal-header">
+        <h3>Temporary Credentials (Shown Once)</h3>
+        <button type="button" class="close-btn" (click)="closeOneTimeModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>This temporary password is shown only once. Share it securely if email delivery is unavailable.</p>
+        <p><strong>Employee:</strong> {{ oneTimeCredentials()!.name }} ({{ oneTimeCredentials()!.email }})</p>
+        <p><strong>Temporary Password:</strong> <code>{{ oneTimeCredentials()!.tempPassword }}</code></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-dark" (click)="closeOneTimeModal()">Done</button>
       </div>
     </div>
   </div>
@@ -423,6 +480,21 @@
               }
             </div>
 
+            @if (batchResult()!.rows && batchResult()!.rows!.length > 0) {
+              <div class="batch-errors-list">
+                <span class="errors-heading">Per-Row Results:</span>
+                <div class="error-items-stack">
+                  @for (r of batchResult()!.rows!; track r.rowNumber) {
+                    <div class="error-item">
+                      Row {{ r.rowNumber }} ({{ r.email || 'n/a' }}): <strong>{{ r.status }}</strong>
+                      @if (r.temporaryPassword) { — Temp password: <code>{{ r.temporaryPassword }}</code> }
+                      @if (r.message) { — {{ r.message }} }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
             @if (batchResult()!.errors.length > 0) {
               <div class="batch-errors-list">
                 <span class="errors-heading">Detailed Issues:</span>
@@ -451,6 +523,26 @@
           </svg>
           {{ isUploadingBatch() ? 'Importing Employees...' : 'Start Batch Import' }}
         </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- One-Time Temporary Password Dialog -->
+@if (oneTimeCredentials()) {
+  <div class="modal-backdrop">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Temporary Credentials">
+      <div class="modal-header">
+        <h3>Temporary Credentials (Shown Once)</h3>
+        <button type="button" class="close-btn" (click)="closeOneTimeModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>This temporary password is shown only once. Share it securely if email delivery is unavailable.</p>
+        <p><strong>Employee:</strong> {{ oneTimeCredentials()!.name }} ({{ oneTimeCredentials()!.email }})</p>
+        <p><strong>Temporary Password:</strong> <code>{{ oneTimeCredentials()!.tempPassword }}</code></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-dark" (click)="closeOneTimeModal()">Done</button>
       </div>
     </div>
   </div>

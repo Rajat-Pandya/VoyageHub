@@ -56,6 +56,10 @@ export class EmployeeManagement implements OnInit {
   readonly isUploadingBatch = signal(false);
   readonly batchResult = signal<BatchUploadResult | null>(null);
 
+  // One-time temporary password modal (only shown when backend returns temporaryPassword)
+  readonly oneTimeCredentials = signal<{ name: string; email: string; tempPassword: string } | null>(null);
+  readonly resendingId = signal<string | null>(null);
+
   // Computed filter options
   readonly departments = computed(() => {
     const set = new Set<string>();
@@ -206,6 +210,13 @@ export class EmployeeManagement implements OnInit {
           this.closeAddEditModal();
           this.loadEmployees();
           this.showToast(`Created employee account for ${created.name}.`);
+          if (created.temporaryPassword) {
+            this.oneTimeCredentials.set({
+              name: created.name,
+              email: created.email,
+              tempPassword: created.temporaryPassword
+            });
+          }
         },
         error: (err) => {
           this.isSaving.set(false);
@@ -214,6 +225,32 @@ export class EmployeeManagement implements OnInit {
         }
       });
     }
+  }
+
+  closeOneTimeModal(): void {
+    this.oneTimeCredentials.set(null);
+  }
+
+  resendCredentials(emp: EmployeeItem): void {
+    this.resendingId.set(emp.id);
+    this.voyageService.resendEmployeeCredentials(emp.id).subscribe({
+      next: (updated) => {
+        this.resendingId.set(null);
+        this.loadEmployees();
+        this.showToast(`Credentials reissued for ${updated.name} (status: ${updated.credentialsEmailStatus || 'Updated'}).`);
+        if (updated.temporaryPassword) {
+          this.oneTimeCredentials.set({
+            name: updated.name,
+            email: updated.email,
+            tempPassword: updated.temporaryPassword
+          });
+        }
+      },
+      error: (err) => {
+        this.resendingId.set(null);
+        this.showToast(err.error?.message || 'Failed to resend credentials.');
+      }
+    });
   }
 
   // --- Delete Handlers ---
