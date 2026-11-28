@@ -84,6 +84,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddSingleton<ITempPasswordGenerator, TempPasswordGenerator>();
 
 // Services & Repositories (All Scoped to share one AppDbContext per request)
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
