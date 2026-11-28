@@ -7,7 +7,8 @@ import { AuthService } from '../services/auth.service';
   selector: 'app-change-password',
   standalone: true,
   imports: [FormsModule],
-  templateUrl: './change-password.html'
+  templateUrl: './change-password.html',
+  styleUrl: './change-password.css'
 })
 export class ChangePassword {
   private readonly authService = inject(AuthService);
