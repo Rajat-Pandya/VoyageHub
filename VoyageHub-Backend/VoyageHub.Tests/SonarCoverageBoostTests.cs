@@ -9,6 +9,8 @@ using Azure.Communication.Email;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -16,6 +18,9 @@ using Moq;
 using VoyageHub.Api.Controllers;
 using VoyageHub.Business.Dtos;
 using VoyageHub.Business.Services;
+using VoyageHub.Data;
+using VoyageHub.Data.Entities;
+using VoyageHub.Data.Repositories;
 using Xunit;
 using EmailSendResult = VoyageHub.Business.Services.EmailSendResult;
 
@@ -256,5 +261,543 @@ public class SonarCoverageBoostTests
         currentUserMock.Setup(c => c.UserId).Returns(otherId);
         var forbidTicket = await controller.GetTicketById(ticketId, CancellationToken.None);
         Assert.IsType<ForbidResult>(forbidTicket.Result);
+    }
+
+    [Fact]
+    public async Task AuthService_ForgotVerifyAndResetPassword_CoverAllBranches()
+    {
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Name = "Rohan Sharma",
+            Email = "rohan@voyagehub.test",
+            Role = "Employee",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("OldPass!123", 11)
+        };
+
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByEmailAsync("missing@voyagehub.test", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+        userRepo.Setup(r => r.GetByEmailAsync("rohan@voyagehub.test", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        var authService = new AuthService(
+            userRepo.Object,
+            Mock.Of<IAuditService>(),
+            Mock.Of<ILogger<AuthService>>(),
+            Mock.Of<IJwtTokenService>(),
+            Mock.Of<ICurrentUserService>());
+
+        var (emptyCode, _) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "" }, true);
+        Assert.Equal(400, emptyCode);
+
+        var (unknownCode, unknownResp) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "missing@voyagehub.test" }, true);
+        Assert.Equal(200, unknownCode);
+        Assert.Null(unknownResp.ResetToken);
+
+        var (prodCode, prodResp) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "rohan@voyagehub.test" }, false);
+        Assert.Equal(200, prodCode);
+        Assert.Null(prodResp.ResetToken);
+
+        var (devCode, devResp) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "rohan@voyagehub.test" }, true, "https://app.voyagehub.test/");
+        Assert.Equal(200, devCode);
+        Assert.False(string.IsNullOrWhiteSpace(devResp.ResetToken));
+
+        var (verifyEmptyCode, _) = await authService.VerifyResetTokenAsync(new VerifyResetTokenDto { Email = "", Token = "" });
+        Assert.Equal(400, verifyEmptyCode);
+
+        var (verifyBadCode, _) = await authService.VerifyResetTokenAsync(new VerifyResetTokenDto { Email = "rohan@voyagehub.test", Token = "wrong-token" });
+        Assert.Equal(400, verifyBadCode);
+
+        var (verifyOkCode, _) = await authService.VerifyResetTokenAsync(new VerifyResetTokenDto { Email = "rohan@voyagehub.test", Token = devResp.ResetToken! });
+        Assert.Equal(200, verifyOkCode);
+
+        var (resetEmptyCode, _) = await authService.ResetPasswordAsync(new ResetPasswordDto { Email = "", Token = "", NewPassword = "NewPassword!9" });
+        Assert.Equal(400, resetEmptyCode);
+
+        var (resetShortCode, _) = await authService.ResetPasswordAsync(new ResetPasswordDto { Email = "rohan@voyagehub.test", Token = devResp.ResetToken!, NewPassword = "123" });
+        Assert.Equal(400, resetShortCode);
+
+        var (resetBadTokCode, _) = await authService.ResetPasswordAsync(new ResetPasswordDto { Email = "rohan@voyagehub.test", Token = "wrong-token", NewPassword = "NewPassword!9" });
+        Assert.Equal(400, resetBadTokCode);
+
+        var (resetOkCode, resetOkResp) = await authService.ResetPasswordAsync(new ResetPasswordDto { Email = "rohan@voyagehub.test", Token = devResp.ResetToken!, NewPassword = "NewPassword!9" });
+        Assert.Equal(200, resetOkCode);
+        Assert.True(resetOkResp.Success);
+        Assert.Null(user.PasswordResetToken);
+    }
+
+    [Fact]
+    public async Task EmployeeService_BatchUploadValidation_Update_AndShowTempFlag()
+    {
+        using var conn = new SqliteConnection("DataSource=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
+        using var context = new AppDbContext(options);
+        context.Database.EnsureCreated();
+
+        var dept = new Department { Id = Guid.NewGuid(), Name = "Engineering" };
+        var mgr = new User
+        {
+            Id = Guid.NewGuid(),
+            Name = "Priya Manager",
+            Email = "priya.mgr@voyagehub.test",
+            Role = "Manager",
+            DepartmentId = dept.Id,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Secret!123", 11)
+        };
+        context.Departments.Add(dept);
+        context.Users.Add(mgr);
+        await context.SaveChangesAsync();
+
+        var cfg = BuildConfig(new Dictionary<string, string?>
+        {
+            ["Auth:TempPasswordHours"] = "72",
+            ["FrontendUrl"] = "https://app.voyagehub.test",
+            ["Features:ShowTempPasswordToAdmin"] = "true"
+        });
+        var emailMock = new Mock<IEmailSender>();
+        emailMock.Setup(e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmailSendResult(EmailDeliveryStatus.Sent));
+
+        var svc = new EmployeeService(
+            context,
+            new UserRepository(context),
+            Mock.Of<IAuditService>(),
+            Mock.Of<ICurrentUserService>(),
+            new TempPasswordGenerator(cfg),
+            emailMock.Object,
+            cfg);
+
+        var csv = new StringBuilder()
+            .AppendLine("Name,Email,Role,Department,Manager")
+            .AppendLine(",noname@voyagehub.test,Employee,Engineering,")
+            .AppendLine("Bad Email,not-an-email,Employee,Engineering,")
+            .AppendLine("Existing,priya.mgr@voyagehub.test,Employee,Engineering,")
+            .AppendLine("Bad Role,badrole@voyagehub.test,SuperUser,Engineering,")
+            .AppendLine($"Long Dept,longdept@voyagehub.test,Employee,{new string('D', 155)},")
+            .AppendLine("Dup1,dup@voyagehub.test,Employee,Product,priya.mgr@voyagehub.test")
+            .AppendLine("Dup2,dup@voyagehub.test,Employee,Product,")
+            .ToString();
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+        var batch = await svc.BatchUploadCsvAsync(stream);
+        Assert.Equal(1, batch.SuccessCount);
+        Assert.Equal(6, batch.FailureCount);
+        Assert.Single(batch.CreatedEmployees);
+        Assert.False(string.IsNullOrEmpty(batch.CreatedEmployees[0].TemporaryPassword));
+
+        var createdId = batch.CreatedEmployees[0].Id;
+        var (resendOk, _, resentDto) = await svc.ResendCredentialsAsync(createdId);
+        Assert.True(resendOk);
+        Assert.False(string.IsNullOrEmpty(resentDto?.TemporaryPassword));
+
+        var (updNotFound, _, _) = await svc.UpdateEmployeeAsync(Guid.NewGuid(), new UpdateEmployeeDto { Name = "X", Email = "x@voyagehub.test" });
+        Assert.False(updNotFound);
+
+        var (updDup, _, _) = await svc.UpdateEmployeeAsync(createdId, new UpdateEmployeeDto { Name = "Dup1", Email = "priya.mgr@voyagehub.test" });
+        Assert.False(updDup);
+
+        var (updOk, _, updDto) = await svc.UpdateEmployeeAsync(createdId, new UpdateEmployeeDto
+        {
+            Name = "Dup1 Updated",
+            Email = "dup1.updated@voyagehub.test",
+            Role = "Manager",
+            DepartmentId = dept.Id,
+            ManagerId = mgr.Id,
+            Password = "NewPassword!9"
+        });
+        Assert.True(updOk);
+        Assert.Equal("Dup1 Updated", updDto?.Name);
+    }
+
+    [Fact]
+    public async Task AnalyticsService_AuditService_AndControllers_CoverMethods()
+    {
+        using var conn = new SqliteConnection("DataSource=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
+        using var context = new AppDbContext(options);
+        context.Database.EnsureCreated();
+
+        var dept = new Department { Id = Guid.NewGuid(), Name = "Engineering" };
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Name = "Rohan",
+            Email = "rohan@voyagehub.test",
+            Role = "Employee",
+            DepartmentId = dept.Id,
+            PasswordHash = "hash"
+        };
+        var req = new TravelRequest
+        {
+            Id = Guid.NewGuid(),
+            RequestCode = "REQ-9001",
+            EmployeeId = user.Id,
+            Destination = "BOM",
+            Purpose = "Client",
+            StartDate = DateTime.UtcNow.AddDays(-5),
+            EndDate = DateTime.UtcNow.AddDays(-2),
+            EstimatedBudget = 15000m,
+            Status = "Approved",
+            CreatedAt = DateTime.UtcNow.AddDays(-6)
+        };
+        var exp = new Expense
+        {
+            Id = Guid.NewGuid(),
+            RequestId = req.Id,
+            Category = "Airfare",
+            Amount = 8000m,
+            Status = "Approved",
+            SubmittedAt = DateTime.UtcNow.AddDays(-1)
+        };
+        context.Departments.Add(dept);
+        context.Users.Add(user);
+        context.TravelRequests.Add(req);
+        context.Expenses.Add(exp);
+        await context.SaveChangesAsync();
+
+        var analyticsSvc = new AnalyticsService(context);
+        var overview = await analyticsSvc.GetOverviewAsync();
+        Assert.NotEmpty(overview.DepartmentSpend);
+        var empReport = await analyticsSvc.GetEmployeeSpendReportAsync();
+        Assert.NotEmpty(empReport);
+        var costReport = await analyticsSvc.GetCostSummaryReportAsync();
+        Assert.NotNull(costReport);
+
+        var auditRepoMock = new Mock<IAuditLogRepository>();
+        auditRepoMock.Setup(r => r.GetLogsAsync(null, null, 50, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<AuditLog> { new() { Id = Guid.NewGuid(), EntityType = "EMPLOYEE", Action = "Create", ActorName = "Admin", ChangeDetail = "Added", Severity = "LOW" } });
+        var auditSvc = new AuditService(auditRepoMock.Object);
+        var logs = await auditSvc.GetLogsAsync(null, null);
+        Assert.Single(logs);
+        await auditSvc.LogAsync("EMPLOYEE", user.Id, "Test", user.Id, "Admin", "Detail");
+
+        var analyticsCtrl = new AnalyticsController(analyticsSvc);
+        Assert.IsType<OkObjectResult>((await analyticsCtrl.GetOverview(CancellationToken.None)).Result);
+        Assert.IsType<OkObjectResult>((await analyticsCtrl.GetEmployeeReports(CancellationToken.None)).Result);
+        Assert.IsType<OkObjectResult>((await analyticsCtrl.GetCostReports(CancellationToken.None)).Result);
+
+        var auditCtrl = new AuditLogsController(auditSvc);
+        Assert.IsType<OkObjectResult>((await auditCtrl.GetLogs(null, null)).Result);
+
+        var approvalSvcMock = new Mock<IApprovalService>();
+        approvalSvcMock.Setup(a => a.GetQueueAsync(null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ApprovalQueueSummaryDto());
+        approvalSvcMock.Setup(a => a.TakeActionAsync(It.IsAny<Guid>(), It.IsAny<ApprovalActionDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((false, "Not found"));
+        var approvalsCtrl = new ApprovalsController(approvalSvcMock.Object);
+        Assert.IsType<OkObjectResult>((await approvalsCtrl.GetQueue(null, null, CancellationToken.None)).Result);
+        Assert.IsType<NotFoundObjectResult>(await approvalsCtrl.TakeAction(Guid.NewGuid(), new ApprovalActionDto(), CancellationToken.None));
+
+        var policySvcMock = new Mock<IPolicyService>();
+        policySvcMock.Setup(p => p.GetPoliciesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<PolicyConfigDto>());
+        policySvcMock.Setup(p => p.GetMyPolicyAsync(It.IsAny<CancellationToken>())).ReturnsAsync((PolicyConfigDto?)null);
+        policySvcMock.Setup(p => p.GetAvailableDepartmentsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<string> { "Engineering" });
+        policySvcMock.Setup(p => p.UpdatePolicyAsync(It.IsAny<Guid>(), It.IsAny<UpdatePolicyDto>(), It.IsAny<CancellationToken>())).ReturnsAsync((false, "Missing"));
+        policySvcMock.Setup(p => p.CreatePolicyAsync(It.IsAny<CreatePolicyDto>(), It.IsAny<CancellationToken>())).ReturnsAsync((false, "Invalid", null));
+        policySvcMock.Setup(p => p.DeletePolicyAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((false, "Missing"));
+        var policiesCtrl = new PoliciesController(policySvcMock.Object);
+        Assert.IsType<OkObjectResult>((await policiesCtrl.GetPolicies(CancellationToken.None)).Result);
+        Assert.IsType<NotFoundObjectResult>((await policiesCtrl.GetMyPolicy(CancellationToken.None)).Result);
+        Assert.IsType<OkObjectResult>((await policiesCtrl.GetAvailableDepartments(CancellationToken.None)).Result);
+        Assert.IsType<NotFoundObjectResult>(await policiesCtrl.UpdatePolicy(Guid.NewGuid(), new UpdatePolicyDto(), CancellationToken.None));
+        Assert.IsType<BadRequestObjectResult>((await policiesCtrl.CreatePolicy(new CreatePolicyDto(), CancellationToken.None)).Result);
+        Assert.IsType<NotFoundObjectResult>(await policiesCtrl.DeletePolicy(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AuthService_LoginPersonasUpdateProfileAndChangePassword_CoverEdgeBranches()
+    {
+        var userId = Guid.NewGuid();
+        var user = new User
+        {
+            Id = userId,
+            Name = "Admin User",
+            Email = "admin@voyagehub.test",
+            Role = "Admin",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Strong!123", 11)
+        };
+
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByEmailWithDetailsAsync("unknown@voyagehub.test", It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
+        userRepo.Setup(r => r.GetAllPersonasAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<User> { user });
+        userRepo.Setup(r => r.GetByIdWithDetailsAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        userRepo.Setup(r => r.GetByIdWithDetailsAsync(It.Is<Guid>(g => g != userId), It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
+        userRepo.Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.Setup(c => c.UserRole).Returns("Employee");
+        currentUser.Setup(c => c.UserId).Returns(userId);
+
+        var authSvc = new AuthService(
+            userRepo.Object,
+            Mock.Of<IAuditService>(),
+            Mock.Of<ILogger<AuthService>>(),
+            Mock.Of<IJwtTokenService>(),
+            currentUser.Object);
+
+        var (loginMissing, _) = await authSvc.LoginAsync(new LoginDto { Email = "unknown@voyagehub.test", Password = "x" });
+        Assert.Equal(404, loginMissing);
+
+        var personas = await authSvc.GetPersonasAsync();
+        Assert.Single(personas);
+
+        var (updForbidden, _) = await authSvc.UpdateProfileAsync(new UpdateProfileDto { UserId = userId, Fullname = "New Name" });
+        Assert.Equal(403, updForbidden);
+
+        currentUser.Setup(c => c.UserRole).Returns("Admin");
+        var (updNotFound, _) = await authSvc.UpdateProfileAsync(new UpdateProfileDto { UserId = Guid.NewGuid(), Fullname = "New Name" });
+        Assert.Equal(404, updNotFound);
+
+        var (updOk, updResp) = await authSvc.UpdateProfileAsync(new UpdateProfileDto { UserId = userId, Fullname = "Admin Renamed" });
+        Assert.Equal(200, updOk);
+        Assert.Equal("Admin Renamed", updResp.User?.Fullname);
+
+        var (chgShort, _) = await authSvc.ChangePasswordAsync(new ChangePasswordDto { CurrentPassword = "x", NewPassword = "12" });
+        Assert.Equal(400, chgShort);
+
+        var (chgWrong, _) = await authSvc.ChangePasswordAsync(new ChangePasswordDto { CurrentPassword = "wrong", NewPassword = "ValidNewPassword!1" });
+        Assert.Equal(400, chgWrong);
+    }
+
+    [Fact]
+    public async Task EmployeeService_DeleteAndBatchEdgeCases_CoverRemainingLines()
+    {
+        using var conn = new SqliteConnection("DataSource=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
+        using var context = new AppDbContext(options);
+        context.Database.EnsureCreated();
+
+        var mgr = new User { Id = Guid.NewGuid(), Name = "Mgr", Email = "mgr@voyagehub.test", Role = "Manager", PasswordHash = "h" };
+        var sub = new User { Id = Guid.NewGuid(), Name = "Sub", Email = "sub@voyagehub.test", Role = "Employee", ManagerId = mgr.Id, PasswordHash = "h" };
+        var ticket = new SupportTicket { Id = Guid.NewGuid(), TicketCode = "TKT-1", UserId = mgr.Id, Category = "Other", Priority = "Low", Subject = "S", Description = "D", Status = "Open" };
+        context.Users.AddRange(mgr, sub);
+        context.SupportTickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var cfg = BuildConfig(new Dictionary<string, string?> { ["Email:MaxBatchSize"] = "1" });
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.Setup(c => c.UserId).Returns(mgr.Id);
+
+        var svc = new EmployeeService(
+            context,
+            new UserRepository(context),
+            Mock.Of<IAuditService>(),
+            currentUser.Object,
+            new TempPasswordGenerator(cfg),
+            new NoneEmailSender(),
+            cfg);
+
+        var (selfDel, _) = await svc.DeleteEmployeeAsync(mgr.Id);
+        Assert.False(selfDel);
+
+        currentUser.Setup(c => c.UserId).Returns(Guid.NewGuid());
+        var (delNotFound, _) = await svc.DeleteEmployeeAsync(Guid.NewGuid());
+        Assert.False(delNotFound);
+
+        var (delOk, _) = await svc.DeleteEmployeeAsync(mgr.Id);
+        Assert.True(delOk);
+        Assert.Null((await context.Users.FindAsync(sub.Id))!.ManagerId);
+
+        using var emptyStream = new MemoryStream(Encoding.UTF8.GetBytes(""));
+        var emptyBatch = await svc.BatchUploadCsvAsync(emptyStream);
+        Assert.NotEmpty(emptyBatch.Errors);
+
+        using var badHeaderStream = new MemoryStream(Encoding.UTF8.GetBytes("Foo,Bar\n1,2\n"));
+        var badHeaderBatch = await svc.BatchUploadCsvAsync(badHeaderStream);
+        Assert.NotEmpty(badHeaderBatch.Errors);
+
+        using var tooManyStream = new MemoryStream(Encoding.UTF8.GetBytes("Name,Email\nA,a@v.test\nB,b@v.test\n"));
+        var tooManyBatch = await svc.BatchUploadCsvAsync(tooManyStream);
+        Assert.NotEmpty(tooManyBatch.Errors);
+    }
+
+    [Fact]
+    public async Task ExpenseService_ReimbursementReportsResubmitAndCsvExport_CoverUncoveredLines()
+    {
+        var userId = Guid.NewGuid();
+        var reqId = Guid.NewGuid();
+        var expId = Guid.NewGuid();
+        var req = new TravelRequest
+        {
+            Id = reqId,
+            RequestCode = "REQ-500",
+            EmployeeId = userId,
+            Employee = new User { Id = userId, Name = "Rohan, Jr.", Department = new Department { Name = "Engineering" } },
+            Destination = "Mumbai",
+            Status = "Approved",
+            ItinerarySegments = new List<ItinerarySegment>
+            {
+                new() { Mode = "Flight", Origin = "DEL", Destination = "BOM", Carrier = "IndiGo", Cost = 5000m, DepartureTime = DateTime.UtcNow }
+            },
+            Stays = new List<Stay>
+            {
+                new() { HotelName = "Taj", Nights = 2, Cost = 8000m, CheckIn = DateTime.UtcNow }
+            },
+            Expenses = new List<Expense>
+            {
+                new() { Id = expId, RequestId = reqId, Category = "Meals", Amount = 1200m, Status = "Pending", SubmittedAt = DateTime.UtcNow },
+                new() { Id = Guid.NewGuid(), RequestId = reqId, Category = "Transport", Amount = 600m, Status = "Reimbursed", SubmittedAt = DateTime.UtcNow.AddHours(-1) }
+            }
+        };
+
+        var rejectedExp = new Expense
+        {
+            Id = Guid.NewGuid(),
+            RequestId = reqId,
+            Category = "Meals",
+            Amount = 500m,
+            Status = "Rejected",
+            Request = req
+        };
+
+        var repoMock = new Mock<IExpenseRepository>();
+        repoMock.Setup(r => r.GetUserTripsForReimbursementAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<TravelRequest> { req });
+        repoMock.Setup(r => r.GetByIdWithRequestAsync(rejectedExp.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rejectedExp);
+        repoMock.Setup(r => r.GetByIdWithRequestAsync(It.Is<Guid>(g => g != rejectedExp.Id), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Expense?)null);
+        repoMock.Setup(r => r.GetExpensesByFilterAsync("Reimbursed", null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Expense> { rejectedExp });
+        repoMock.Setup(r => r.GetPendingExpensesByIdsAsync(It.IsAny<List<Guid>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Expense> { rejectedExp });
+        repoMock.Setup(r => r.GetByProofFileNameAsync("receipt.pdf", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rejectedExp);
+
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.Setup(c => c.UserId).Returns(userId);
+        currentUser.Setup(c => c.UserRole).Returns("Employee");
+
+        var svc = new ExpenseService(repoMock.Object, Mock.Of<IAuditService>(), currentUser.Object);
+
+        var reports = await svc.GetMyReimbursementReportsAsync();
+        Assert.Single(reports);
+        Assert.Equal(1200m, reports[0].PendingAmount);
+
+        var (missingOk, _, _) = await svc.ResubmitExpenseAsync(Guid.NewGuid(), new SubmitExpenseDto());
+        Assert.False(missingOk);
+
+        var (resubOk, _, resubExp) = await svc.ResubmitExpenseAsync(rejectedExp.Id, new SubmitExpenseDto
+        {
+            RequestId = reqId,
+            Category = "Lodging",
+            Amount = 100m,
+            Currency = "USD",
+            ExchangeRate = 85m,
+            ProofPath = "/api/expenses/proof/new.pdf"
+        });
+        Assert.True(resubOk);
+        Assert.Equal("Pending", resubExp?.Status);
+
+        var csv = await svc.ExportPayoutCsvAsync(null);
+        Assert.Contains("REQ-500", csv);
+        Assert.Contains("\"Rohan, Jr.\"", csv);
+
+        var (batchOk, _) = await svc.BatchPayoutAsync(new BatchPayoutDto { ExpenseIds = new List<Guid> { rejectedExp.Id } });
+        Assert.True(batchOk);
+        Assert.Equal("Reimbursed", rejectedExp.Status);
+
+        var (attachMissing, _, _) = await svc.AttachProofAsync(Guid.NewGuid(), "a.pdf");
+        Assert.False(attachMissing);
+
+        var (attachOk, _, proofPath) = await svc.AttachProofAsync(rejectedExp.Id, "receipt.pdf");
+        Assert.True(attachOk);
+        Assert.Equal("receipt.pdf", proofPath);
+
+        var foundProof = await svc.GetExpenseByProofFileNameAsync("receipt.pdf");
+        Assert.NotNull(foundProof);
+    }
+
+    [Fact]
+    public async Task TravelRequestService_GetStatsGetRequestsAndGetDetail_CoverRoleBranches()
+    {
+        var empId = Guid.NewGuid();
+        var mgrId = Guid.NewGuid();
+        var reqId = Guid.NewGuid();
+        var req = new TravelRequest
+        {
+            Id = reqId,
+            RequestCode = "REQ-777",
+            EmployeeId = empId,
+            Employee = new User { Id = empId, Name = "Emp", ManagerId = mgrId, Department = new Department { Name = "Eng" } },
+            Destination = "BLR",
+            Status = "Pending"
+        };
+
+        var repoMock = new Mock<ITravelRequestRepository>();
+        repoMock.Setup(r => r.GetRequestsAsync(null, null, It.IsAny<Guid?>(), null, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<TravelRequest> { req });
+        repoMock.Setup(r => r.GetStatsAsync(It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((1, 2, 3, 4000m));
+        repoMock.Setup(r => r.GetDetailAsync(reqId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(req);
+
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.Setup(c => c.UserId).Returns(mgrId);
+        currentUser.Setup(c => c.UserRole).Returns("Manager");
+
+        var svc = new TravelRequestService(repoMock.Object, Mock.Of<IAuditService>(), currentUser.Object);
+
+        var mgrReqs = await svc.GetRequestsAsync(null, null, null, null);
+        Assert.Single(mgrReqs);
+
+        var mgrStats = await svc.GetStatsAsync(null);
+        Assert.Equal(2, mgrStats.PendingCount);
+
+        currentUser.Setup(c => c.UserRole).Returns("Employee");
+        currentUser.Setup(c => c.UserId).Returns(empId);
+        var empStats = await svc.GetStatsAsync(null);
+        Assert.Equal(4000m, empStats.TotalReimbursement);
+
+        // Employee accessing another employee's detail returns null
+        currentUser.Setup(c => c.UserId).Returns(Guid.NewGuid());
+        Assert.Null(await svc.GetDetailAsync(reqId));
+
+        // Manager accessing non-subordinate detail returns null
+        currentUser.Setup(c => c.UserRole).Returns("Manager");
+        Assert.Null(await svc.GetDetailAsync(reqId));
+
+        // Manager accessing subordinate detail succeeds
+        currentUser.Setup(c => c.UserId).Returns(mgrId);
+        Assert.NotNull(await svc.GetDetailAsync(reqId));
+
+        // CreateRequestAsync with validation + segments/stays/selfPaid
+        var (badDest, _, _) = await svc.CreateRequestAsync(new CreateTravelRequestDto { Destination = "", Purpose = "P" }, null);
+        Assert.False(badDest);
+
+        var (badPurp, _, _) = await svc.CreateRequestAsync(new CreateTravelRequestDto { Destination = "DEL", Purpose = "" }, null);
+        Assert.False(badPurp);
+
+        var empWithPolicy = new User
+        {
+            Id = empId,
+            Name = "Emp",
+            Role = "Employee",
+            Department = new Department { Name = "Engineering" }
+        };
+        repoMock.Setup(r => r.GetEmployeeWithDepartmentAndManagerAsync(empId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(empWithPolicy);
+        repoMock.Setup(r => r.GetCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(5);
+
+        currentUser.Setup(c => c.UserRole).Returns("Employee");
+        currentUser.Setup(c => c.UserId).Returns(empId);
+        var (createOk, _, created) = await svc.CreateRequestAsync(new CreateTravelRequestDto
+        {
+            Destination = "BOM",
+            Purpose = "Client",
+            StartDate = DateTime.UtcNow,
+            EndDate = DateTime.UtcNow.AddDays(2),
+            EstimatedBudget = 20000m,
+            SaveAsDraft = false,
+            SelfPaidItinerary = true,
+            Segments = new List<CreateSegmentDto> { new() { Mode = "Flight", Origin = "DEL", Destination = "BOM", Cost = 5000m, DepartureTime = DateTime.UtcNow, ArrivalTime = DateTime.UtcNow.AddHours(2) } },
+            Stays = new List<CreateStayDto> { new() { HotelName = "Taj", Nights = 2, Cost = 8000m, CheckIn = DateTime.UtcNow, CheckOut = DateTime.UtcNow.AddDays(2) } }
+        }, null);
+        Assert.True(createOk);
+        Assert.NotNull(created);
     }
 }

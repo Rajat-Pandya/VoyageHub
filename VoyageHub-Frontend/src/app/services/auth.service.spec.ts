@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { AuthService, PRESET_PERSONAS } from './auth.service';
+import { AuthService, PRESET_PERSONAS, getUserInitials } from './auth.service';
 
 const TEST_CREDENTIAL = 'test-user-credential';
 import { environment } from '../../environments/environment';
@@ -186,6 +186,86 @@ describe('AuthService', () => {
 
       sessionStorage.setItem('voyage_token', 'abc-123');
       expect(service.getToken()).toBe('abc-123');
+    });
+  });
+
+  describe('forgotPassword, verifyResetToken, resetPassword and helpers', () => {
+    it('should call forgotPassword, verifyResetToken and resetPassword endpoints', () => {
+      service.forgotPassword('rohan@voyagehub.in').subscribe((res) => expect(res.success).toBe(true));
+      const r1 = httpMock.expectOne(`${environment.apiUrl}/auth/forgot-password`);
+      expect(r1.request.method).toBe('POST');
+      r1.flush({ success: true, message: 'Sent' });
+
+      service.verifyResetToken('rohan@voyagehub.in', 'tok-1').subscribe((res) => expect(res.success).toBe(true));
+      const r2 = httpMock.expectOne(`${environment.apiUrl}/auth/verify-reset-token`);
+      expect(r2.request.method).toBe('POST');
+      r2.flush({ success: true, message: 'Valid' });
+
+      service.resetPassword('rohan@voyagehub.in', 'tok-1', 'NewPass!99').subscribe((res) => expect(res.success).toBe(true));
+      const r3 = httpMock.expectOne(`${environment.apiUrl}/auth/reset-password`);
+      expect(r3.request.method).toBe('POST');
+      r3.flush({ success: true, message: 'Reset' });
+    });
+
+    it('should map errors for forgotPassword, verifyResetToken and resetPassword', () => {
+      let err1 = '';
+      service.forgotPassword('a@b.c').subscribe({ error: (e: Error) => { err1 = e.message; } });
+      httpMock.expectOne(`${environment.apiUrl}/auth/forgot-password`).flush({ message: 'Bad request' }, { status: 400, statusText: 'Bad Request' });
+      expect(err1).toBe('Bad request');
+
+      let err2 = '';
+      service.verifyResetToken('a@b.c', 'bad').subscribe({ error: (e: Error) => { err2 = e.message; } });
+      httpMock.expectOne(`${environment.apiUrl}/auth/verify-reset-token`).flush({ message: 'Expired' }, { status: 400, statusText: 'Bad Request' });
+      expect(err2).toBe('Expired');
+
+      let err3 = '';
+      service.resetPassword('a@b.c', 'bad', '123456').subscribe({ error: (e: Error) => { err3 = e.message; } });
+      httpMock.expectOne(`${environment.apiUrl}/auth/reset-password`).flush({ message: 'Invalid token' }, { status: 400, statusText: 'Bad Request' });
+      expect(err3).toBe('Invalid token');
+    });
+
+    it('should handle updateProfile when unauthenticated and on HTTP fallback', () => {
+      service.currentUser.set(null);
+      let unauthErr = '';
+      service.updateProfile({ homeCity: 'Delhi' }).subscribe({ error: (e: Error) => { unauthErr = e.message; } });
+      expect(unauthErr).toBe('No user is currently logged in.');
+
+      service.currentUser.set(PRESET_PERSONAS[0]);
+      service.updateProfile({ homeCity: 'Pune' }).subscribe((res) => {
+        expect(res.success).toBe(true);
+        expect(res.user?.homeCity).toBe('Pune');
+      });
+      httpMock.expectOne(`${environment.apiUrl}/auth/profile`).flush('Server error', { status: 500, statusText: 'Error' });
+    });
+
+    it('should handle getUserInitials edge cases and network status 0 errors', () => {
+      expect(getUserInitials('')).toBe('U');
+      expect(getUserInitials('Rohan')).toBe('RO');
+
+      let netErr1 = '';
+      service.loginUser('a@b.c', 'p').subscribe({ error: (e: Error) => { netErr1 = e.message; } });
+      httpMock.expectOne(`${environment.apiUrl}/auth/login`).error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+      expect(netErr1).toContain('Unable to connect');
+
+      let netErr2 = '';
+      service.changePassword('a', 'b').subscribe({ error: (e: Error) => { netErr2 = e.message; } });
+      httpMock.expectOne(`${environment.apiUrl}/auth/change-password`).error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+      expect(netErr2).toContain('Unable to reach');
+
+      let netErr3 = '';
+      service.forgotPassword('a@b.c').subscribe({ error: (e: Error) => { netErr3 = e.message; } });
+      httpMock.expectOne(`${environment.apiUrl}/auth/forgot-password`).error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+      expect(netErr3).toContain('Unable to reach');
+
+      let netErr4 = '';
+      service.verifyResetToken('a@b.c', 't').subscribe({ error: (e: Error) => { netErr4 = e.message; } });
+      httpMock.expectOne(`${environment.apiUrl}/auth/verify-reset-token`).error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+      expect(netErr4).toContain('Unable to reach');
+
+      let netErr5 = '';
+      service.resetPassword('a@b.c', 't', '123456').subscribe({ error: (e: Error) => { netErr5 = e.message; } });
+      httpMock.expectOne(`${environment.apiUrl}/auth/reset-password`).error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+      expect(netErr5).toContain('Unable to reach');
     });
   });
 });

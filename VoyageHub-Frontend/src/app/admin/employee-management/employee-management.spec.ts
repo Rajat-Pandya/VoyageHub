@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { EmployeeManagement } from './employee-management';
 import { VoyageService, EmployeeItem } from '../../services/voyage.service';
@@ -202,6 +202,76 @@ describe('EmployeeManagement', () => {
 
       component.closeBatchModal();
       expect(component.showBatchModal()).toBe(false);
+    });
+
+    it('should handle edit save, delete flow, invalid CSV, and template download', () => {
+      component.openEditModal(mockEmployees[0]);
+      component.employeeForm.name = 'Rohan Updated';
+      component.saveEmployee();
+      expect(mockVoyageService.updateEmployee).toHaveBeenCalledWith('emp-1', expect.objectContaining({ name: 'Rohan Updated' }));
+      expect(component.showAddEditModal()).toBe(false);
+
+      component.openDeleteModal(mockEmployees[0]);
+      expect(component.showDeleteModal()).toBe(true);
+      component.confirmDelete();
+      expect(mockVoyageService.deleteEmployee).toHaveBeenCalledWith('emp-1');
+      expect(component.showDeleteModal()).toBe(false);
+
+      const badFile = new File(['abc'], 'notes.txt', { type: 'text/plain' });
+      const inputMock = { files: [badFile], value: 'notes.txt' };
+      component.onFileSelected({ target: inputMock } as unknown as Event);
+      expect(component.toastMessage()).toBe('Please select a valid .csv file.');
+      expect(inputMock.value).toBe('');
+
+      const createObjUrl = vi.fn().mockReturnValue('blob:mock');
+      const revokeObjUrl = vi.fn();
+      vi.stubGlobal('URL', { createObjectURL: createObjUrl, revokeObjectURL: revokeObjUrl });
+      component.downloadTemplate();
+      expect(mockVoyageService.downloadEmployeeCsvTemplate).toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
+
+    it('should handle error branches for load, save, resend, delete, batch upload, and template fallback', () => {
+      mockVoyageService.getEmployees.mockReturnValueOnce(throwError(() => new Error('Load err')));
+      component.loadEmployees();
+      expect(component.isLoading()).toBe(false);
+      expect(component.toastMessage()).toBe('Failed to load employee directory.');
+
+      component.openAddModal();
+      component.employeeForm.name = 'Fail User';
+      component.employeeForm.email = 'fail@voyagehub.in';
+      mockVoyageService.createEmployee.mockReturnValueOnce(throwError(() => ({ error: { message: 'Create err' } })));
+      component.saveEmployee();
+      expect(component.toastMessage()).toBe('Create err');
+
+      component.openEditModal(mockEmployees[0]);
+      mockVoyageService.updateEmployee.mockReturnValueOnce(throwError(() => ({ error: { message: 'Update err' } })));
+      component.saveEmployee();
+      expect(component.toastMessage()).toBe('Update err');
+
+      mockVoyageService.resendEmployeeCredentials.mockReturnValueOnce(throwError(() => ({ error: { message: 'Resend err' } })));
+      component.resendCredentials(mockEmployees[0]);
+      expect(component.toastMessage()).toBe('Resend err');
+
+      component.openDeleteModal(mockEmployees[0]);
+      mockVoyageService.deleteEmployee.mockReturnValueOnce(throwError(() => ({ error: { message: 'Delete err' } })));
+      component.confirmDelete();
+      expect(component.toastMessage()).toBe('Delete err');
+      component.closeDeleteModal();
+      expect(component.showDeleteModal()).toBe(false);
+
+      const csvFile = new File(['a'], 'a.csv', { type: 'text/csv' });
+      component.selectedCsvFile.set(csvFile);
+      mockVoyageService.batchUploadEmployees.mockReturnValueOnce(throwError(() => ({ error: { message: 'Batch err' } })));
+      component.uploadBatchCsv();
+      expect(component.toastMessage()).toBe('Batch err');
+
+      const createObjUrl = vi.fn().mockReturnValue('blob:fallback');
+      vi.stubGlobal('URL', { createObjectURL: createObjUrl, revokeObjectURL: vi.fn() });
+      mockVoyageService.downloadEmployeeCsvTemplate.mockReturnValueOnce(throwError(() => new Error('Download err')));
+      component.downloadTemplate();
+      expect(createObjUrl).toHaveBeenCalled();
+      vi.unstubAllGlobals();
     });
   });
 });

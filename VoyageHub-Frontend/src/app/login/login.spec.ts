@@ -19,7 +19,8 @@ describe('Login', () => {
       token: 'jwt-mock-token',
       user: PRESET_PERSONAS[0] // Rohan Sharma (Employee)
     })),
-    requestPasswordReset: vi.fn().mockReturnValue(of({
+    forgotPassword: vi.fn().mockReturnValue(of({
+      success: true,
       message: 'Reset token generated successfully',
       resetToken: 'test-token-123'
     }))
@@ -109,5 +110,44 @@ describe('Login', () => {
     component.submitLogin();
 
     expect(navSpy).toHaveBeenCalledWith(['/change-password']);
+  });
+
+  it('should redirect Finance and Admin roles to their respective routes', () => {
+    const navSpy = vi.spyOn(router, 'navigate');
+    component.email = 'finance@voyagehub.in';
+    component.password = TEST_CREDENTIAL;
+
+    mockAuthService.loginUser.mockReturnValueOnce(of({
+      token: 'jwt-fin',
+      user: { ...PRESET_PERSONAS[0], role: 'Finance' }
+    }));
+    component.submitLogin();
+    expect(navSpy).toHaveBeenCalledWith(['/expenses']);
+
+    mockAuthService.loginUser.mockReturnValueOnce(of({
+      token: 'jwt-adm',
+      user: { ...PRESET_PERSONAS[0], role: 'Admin' }
+    }));
+    component.submitLogin();
+    expect(navSpy).toHaveBeenCalledWith(['/policies']);
+  });
+
+  it('should handle submitForgotPassword success, error, and goToResetPassword', () => {
+    const navSpy = vi.spyOn(router, 'navigate');
+    component.forgotEmail = 'rohan.sharma@voyagehub.in';
+    component.submitForgotPassword();
+
+    expect(mockAuthService.forgotPassword).toHaveBeenCalledWith('rohan.sharma@voyagehub.in');
+    expect(component.successMessage()).toBe('Reset token generated successfully');
+    expect(component.devResetToken()).toBe('test-token-123');
+
+    component.goToResetPassword(true);
+    expect(navSpy).toHaveBeenCalledWith(['/reset-password'], {
+      queryParams: { email: 'rohan.sharma@voyagehub.in', token: 'test-token-123' }
+    });
+
+    mockAuthService.forgotPassword.mockReturnValueOnce(throwError(() => new Error('Reset service unavailable')));
+    component.submitForgotPassword();
+    expect(component.errorMessage()).toBe('Reset service unavailable');
   });
 });

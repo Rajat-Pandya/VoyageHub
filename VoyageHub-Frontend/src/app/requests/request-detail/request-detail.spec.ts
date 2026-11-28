@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { RequestDetail } from './request-detail';
 import { VoyageService } from '../../services/voyage.service';
 import { AuthService } from '../../services/auth.service';
@@ -45,6 +45,7 @@ describe('RequestDetail', () => {
     addSegment: vi.fn().mockReturnValue(of({})),
     addStay: vi.fn().mockReturnValue(of({})),
     submitExpense: vi.fn().mockReturnValue(of({})),
+    resubmitExpense: vi.fn().mockReturnValue(of({})),
     submitDraft: vi.fn().mockReturnValue(of({ message: 'Submitted' })),
     cancelRequest: vi.fn().mockReturnValue(of({})),
     closeRequest: vi.fn().mockReturnValue(of({})),
@@ -70,7 +71,7 @@ describe('RequestDetail', () => {
     await TestBed.configureTestingModule({
       imports: [RequestDetail],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'requests', component: RequestDetail }]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'req-1' } } } },
         { provide: VoyageService, useValue: mockVoyageService },
         { provide: AuthService, useValue: mockAuthService }
@@ -154,5 +155,82 @@ describe('RequestDetail', () => {
     component.onAttachFileChange({ target: { files: [file] } } as unknown as Event);
     component.submitAttachProof();
     expect(mockVoyageService.attachExpenseProof).toHaveBeenCalledWith('e1', file);
+
+    component.openResubmitExpenseModal(sampleDetail.expenses[0]);
+    component.submitExpenseSubmit();
+    expect(mockVoyageService.resubmitExpense).toHaveBeenCalled();
+
+    component.cancelRequest();
+    expect(mockVoyageService.cancelRequest).toHaveBeenCalledWith('req-1');
+  });
+
+  it('handles error branches and modal close helpers', () => {
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
+
+    mockVoyageService.submitExpense.mockReturnValueOnce(throwError(() => ({ error: { message: 'Claim err' } })));
+    component.claimItineraryExpense(sampleDetail, 'Airfare', 68500, 'SIN -> AKL');
+    expect(component.toastMessage()).toBe('Claim err');
+
+    const file = new File(['abc'], 'receipt.pdf', { type: 'application/pdf' });
+    component.onProofFileChange({ target: { files: [file] } } as unknown as Event);
+    mockVoyageService.uploadExpenseProof.mockReturnValueOnce(throwError(() => new Error('Upload err')));
+    component.submitExpenseSubmit();
+    expect(window.alert).toHaveBeenCalled();
+
+    component.removeProofFile();
+    mockVoyageService.submitExpense.mockReturnValueOnce(throwError(() => ({ error: { message: 'Post err' } })));
+    component.submitExpenseSubmit();
+    expect(component.toastMessage()).toBe('Post err');
+
+    component.openAttachProofModal(sampleDetail.expenses[0]);
+    component.onAttachFileChange({ target: { files: [file] } } as unknown as Event);
+    mockVoyageService.attachExpenseProof.mockReturnValueOnce(throwError(() => ({ error: { message: 'Attach err' } })));
+    component.submitAttachProof();
+    expect(mockVoyageService.attachExpenseProof).toHaveBeenCalled();
+
+    component.openSegmentModal();
+    component.closeSegmentModal();
+    expect(component.showSegmentModal()).toBe(false);
+
+    component.openStayModal();
+    component.closeStayModal();
+    expect(component.showStayModal()).toBe(false);
+
+    component.expenseForm = { category: 'Meals', amount: 10, currency: 'USD', description: '', proofPath: '' };
+    expect(component.convertedInrPreview).toBe(845);
+    component.expenseForm.currency = 'XYZ';
+    expect(component.convertedInrPreview).toBe(10);
+
+    mockVoyageService.getRequestDetail.mockReturnValueOnce(throwError(() => new Error('Not found')));
+    component.loadDetail('missing');
+    expect(component.detail()).toBeNull();
+    expect(component.isLoading()).toBe(false);
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    component.detail.set({
+      ...sampleDetail,
+      expenses: [{ ...sampleDetail.expenses[0], status: 'Reimbursed' }]
+    });
+    mockVoyageService.closeRequest.mockReturnValueOnce(throwError(() => ({ error: { message: 'Close err' } })));
+    component.closeTrip();
+    expect(component.toastMessage()).toBe('Close err');
+
+    mockVoyageService.takeApprovalAction.mockReturnValueOnce(throwError(() => new Error('Approve err')));
+    component.quickApprove();
+    mockVoyageService.takeApprovalAction.mockReturnValueOnce(throwError(() => new Error('Reject err')));
+    component.quickReject();
+    expect(mockVoyageService.takeApprovalAction).toHaveBeenCalled();
+
+    mockVoyageService.addSegment.mockReturnValueOnce(throwError(() => new Error('Seg err')));
+    component.addSegmentSubmit();
+    expect(component.showSegmentModal()).toBe(false);
+
+    mockVoyageService.addStay.mockReturnValueOnce(throwError(() => new Error('Stay err')));
+    component.addStaySubmit();
+    expect(component.showStayModal()).toBe(false);
+
+    mockVoyageService.submitDraft.mockReturnValueOnce(throwError(() => ({ error: { message: 'Draft err' } })));
+    component.submitDraft();
+    expect(component.toastMessage()).toBe('Draft err');
   });
 });

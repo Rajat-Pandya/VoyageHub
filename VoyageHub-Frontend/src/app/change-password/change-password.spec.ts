@@ -34,6 +34,20 @@ describe('ChangePassword', () => {
     fixture.detectChanges();
   });
 
+  it('rejects missing or short passwords without calling API', () => {
+    component.currentPassword = '';
+    component.newPassword = '';
+    component.submit();
+    expect(component.errorMessage()).toBe('Current and new passwords are required.');
+
+    component.currentPassword = 'TempPassword1!';
+    component.newPassword = '123';
+    component.confirmPassword = '123';
+    component.submit();
+    expect(component.errorMessage()).toBe('New password must be at least 6 characters long.');
+    expect(authServiceMock.changePassword).not.toHaveBeenCalled();
+  });
+
   it('rejects mismatched passwords without calling API', () => {
     component.currentPassword = 'TempPassword1!';
     component.newPassword = 'NewPassword1!';

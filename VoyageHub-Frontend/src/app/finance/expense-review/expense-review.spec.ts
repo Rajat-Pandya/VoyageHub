@@ -31,6 +31,7 @@ describe('ExpenseReview', () => {
     getPendingExpenses: vi.fn().mockReturnValue(of({ totalPendingAmount: 5000, pendingClaims: [sampleClaim] })),
     takeExpenseAction: vi.fn().mockReturnValue(of({ success: true })),
     batchPayout: vi.fn().mockReturnValue(of({ success: true })),
+    exportPayoutCsv: vi.fn().mockReturnValue(of(new Blob(['a,b\n1,2\n'], { type: 'text/csv' }))),
     getProofUrl: vi.fn((p?: string) => p || ''),
     isImageProof: vi.fn((p?: string) => Boolean(p?.endsWith('.png'))),
     isPdfProof: vi.fn((p?: string) => Boolean(p?.endsWith('.pdf')))
@@ -84,5 +85,25 @@ describe('ExpenseReview', () => {
     expect(component.claims()).toEqual([]);
     expect(component.totalPending()).toBe(0);
     expect(component.isLoading()).toBe(false);
+  });
+
+  it('exports CSV and handles exportCsv and batchPayout errors', () => {
+    const createObjUrl = vi.fn().mockReturnValue('blob:csv');
+    const revokeObjUrl = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: createObjUrl, revokeObjectURL: revokeObjUrl });
+
+    component.selectedStatus = 'All';
+    component.exportCsv();
+    expect(mockVoyageService.exportPayoutCsv).toHaveBeenCalledWith('Reimbursed');
+    expect(createObjUrl).toHaveBeenCalled();
+
+    mockVoyageService.exportPayoutCsv.mockReturnValueOnce(throwError(() => new Error('CSV err')));
+    component.exportCsv();
+    expect(component.toastMessage()).toBe('Failed to export payout CSV.');
+
+    mockVoyageService.batchPayout.mockReturnValueOnce(throwError(() => new Error('Batch err')));
+    component.batchPayout();
+    expect(mockVoyageService.getPendingExpenses).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
