@@ -86,6 +86,20 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddSingleton<ITempPasswordGenerator, TempPasswordGenerator>();
 
+var emailProvider = builder.Configuration["Email:Provider"]?.Trim();
+if (string.Equals(emailProvider, "Smtp", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+}
+else if (string.Equals(emailProvider, "AzureCommunication", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddScoped<IEmailSender, AzureCommunicationEmailSender>();
+}
+else
+{
+    builder.Services.AddScoped<IEmailSender, NoneEmailSender>();
+}
+
 // Services & Repositories (All Scoped to share one AppDbContext per request)
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
