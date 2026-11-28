@@ -65,6 +65,16 @@ flowchart TD
      - `Email__Provider`: `AzureCommunication` (with `Email__AcsConnectionString`, `Email__From`) or `Smtp` (with `Email__Host`, `Email__Port`, `Email__From`, `Email__UseStartTls`, `Email__User`, `Email__Password`), or `None` (default if omitted).
      - Note: Azure Communication Services' Azure-managed domain is limited to roughly **5 emails per minute and 10 emails per hour**, so CSV batches larger than 10 users require a verified custom domain in ACS or an SMTP relay.
      - **One-Time Display Fallback:** Set `Features__ShowTempPasswordToAdmin=true` only if email is unavailable and an Admin needs to copy a newly generated temporary password once from the UI (`Cache-Control: no-store`). Keep `false` in normal Production.
+   - **Receipt Proof Storage (Azure Blob Storage):**
+     1. Create an Azure Storage Account (Standard LRS) in `rg-voyagehub-free` and create a **private** Blob container named `receipts` (Public access level: **Private / no anonymous access**).
+     2. Enable the App Service's **System-assigned Managed Identity** (`Identity` -> `System assigned` -> `On`) and assign it the **Storage Blob Data Contributor** role on the storage account (or the `receipts` container).
+     3. Add App Settings:
+        - `Storage__Provider`: `AzureBlob`
+        - `Storage__AccountUrl`: `https://<storage-account>.blob.core.windows.net`
+        - `Storage__ContainerName`: `receipts`
+        - `Storage__MaxFileSizeMb`: `5`
+     4. **Local Testing with Azurite:** Run `docker run -d --name azurite -p 10000:10000 mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0` and set `Storage:Provider=AzureBlob` and `Storage:ConnectionString=UseDevelopmentStorage=true` (in Development, the `receipts` container is auto-created).
+     5. **Migration Note:** Existing receipts previously stored on the App Service local disk (`App_Data/Receipts`) are **not** automatically migrated to Azure Blob Storage.
 3. Publish and deploy:
    ```powershell
    cd VoyageHub-Backend\VoyageHub.Api

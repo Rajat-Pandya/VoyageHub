@@ -36,8 +36,9 @@
   - **State & Reactivity**: Angular Signals (`signal`, `computed`), RxJS (`~7.8.0`)
   - **Build & Language**: Angular CLI (`^21.2.21`), TypeScript (`~5.9.2`)
   - **Unit Testing**: Vitest (`^4.0.8`), `@vitest/coverage-v8` (`^4.1.12`), jsdom (`^28.0.0`)
-- **Database**:
+- **Database & Storage**:
   - Microsoft SQL Server 2022 / Azure SQL Database (`AngularAuthDb`)
+  - Receipt Proof Storage (`IFileStorage`): Local disk (`App_Data/Receipts` or `Storage:ReceiptsPath`) by default in Development; Azure Blob Storage (`Azure.Storage.Blobs` + `Azure.Identity` `DefaultAzureCredential`, or Azurite via `Storage:ConnectionString`) in Production.
 
 ---
 

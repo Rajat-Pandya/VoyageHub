@@ -2,6 +2,16 @@
 
 All notable changes to the VoyageHub project implemented across branches are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a Changelog](https://keepachangelog.com/).
 
+## [feature/blob-receipts] - 2026-11-28
+
+### Added & Changed
+- **Azure Blob Storage & Hardened Receipt Proof Handling**:
+  - Added `IFileStorage` abstraction with `LocalFileStorage` (default for development, optional `Storage:ReceiptsPath` with path-traversal protection) and `AzureBlobFileStorage` (`Azure.Storage.Blobs` + `DefaultAzureCredential` via `Azure.Identity`, or `Storage:ConnectionString` for Azurite).
+  - Enforced file-signature (magic-byte) validation for `.pdf`, `.png`, `.jpg`, `.jpeg`, configurable `Storage:MaxFileSizeMb` (default `5` MB, enforced at request level), and random GUID blob naming.
+  - Served receipt downloads through `GET /api/expenses/proof/{fileName}` with existing ownership checks plus `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`.
+  - Added best-effort deletion of replaced proof blobs on `AttachProof` and `ResubmitExpense` and startup fail-fast validation when `Storage:Provider=AzureBlob` lacks both `Storage:AccountUrl` and `Storage:ConnectionString` outside Development.
+  - Updated Angular upload UI hints (`.pdf, .png, .jpg, .jpeg`, max 5 MB) and surfaced server upload error messages.
+
 ## [feature/credential-emails] - 2026-11-28
 
 ### Added
