@@ -2,6 +2,15 @@
 
 All notable changes to the VoyageHub project implemented across branches are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a Changelog](https://keepachangelog.com/).
 
+## [feature/credential-emails] - 2026-11-28
+
+### Added
+- **Credential Email Onboarding & Forced Password Change**:
+  - Added `MustChangePassword`, `TempPasswordExpiresAt`, `CredentialsEmailStatus`, and `CredentialsEmailSentAt` to `USERS` plus idempotent patch `database/patches/001_user_credentials_email.sql`.
+  - Added cryptographic `TempPasswordGenerator` (`RandomNumberGenerator`, 14 chars, `Auth:TempPasswordHours=72`) and `IEmailSender` (`Smtp` via MailKit, `AzureCommunication`, `None`).
+  - Updated single employee creation, CSV batch import (per-row results, `Email:MaxBatchSize`, `Email:DelayBetweenSendsMs`), and `POST /api/employees/{id}/resend-credentials` with optional `Features:ShowTempPasswordToAdmin` one-time display.
+  - Enforced `must_change_password` JWT claim middleware (`403` on other endpoints) and Angular `/change-password` guard/screen.
+
 ## [feature/sonar-quality-gate] - 2026-11-24
 
 ### Added & Improved

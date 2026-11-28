@@ -36,6 +36,7 @@ flowchart TD
 3. Under **Compute + Storage**, choose **Apply free offer** (100,000 vCore seconds/month, 32 GB storage).
 4. In **Networking**, enable **Allow Azure services and resources to access this server**, and add your client IP address.
 5. In SQL Server Management Studio (SSMS) or Azure Data Studio, connect to the database and execute [database/VoyageHub_Schema.azure.sql](database/VoyageHub_Schema.azure.sql).
+   - **Upgrading an existing live database:** Run [database/patches/001_user_credentials_email.sql](database/patches/001_user_credentials_email.sql) once in SSMS **before** deploying the new API code (additive, idempotent, preserves all existing users with `MustChangePassword = 0`).
 6. **Set Seed User Passwords**: Use the `tools/HashPassword` utility to generate BCrypt hashes for production users:
    ```powershell
    echo "YourSecureAdminPassword2026!" | dotnet run --project tools/HashPassword
@@ -60,6 +61,10 @@ flowchart TD
    - `Swagger__Enabled`: `false` (or `true` if inspecting endpoints in staging)
    - `Cors__AllowedOrigins__0`: `https://<your-static-app>.azurestaticapps.net`
    - `FrontendUrl`: `https://<your-static-app>.azurestaticapps.net`
+   - **Email Delivery Options:**
+     - `Email__Provider`: `AzureCommunication` (with `Email__AcsConnectionString`, `Email__From`) or `Smtp` (with `Email__Host`, `Email__Port`, `Email__From`, `Email__UseStartTls`, `Email__User`, `Email__Password`), or `None` (default if omitted).
+     - Note: Azure Communication Services' Azure-managed domain is limited to roughly **5 emails per minute and 10 emails per hour**, so CSV batches larger than 10 users require a verified custom domain in ACS or an SMTP relay.
+     - **One-Time Display Fallback:** Set `Features__ShowTempPasswordToAdmin=true` only if email is unavailable and an Admin needs to copy a newly generated temporary password once from the UI (`Cache-Control: no-store`). Keep `false` in normal Production.
 3. Publish and deploy:
    ```powershell
    cd VoyageHub-Backend\VoyageHub.Api

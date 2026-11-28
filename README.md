@@ -17,7 +17,7 @@
 | **Employee** | Create, edit, and submit travel requests; associate multi-segment flights, trains, and hotel stay reservations; track live approval status; submit expense reimbursement claims with receipt proof uploads; download uploaded receipts; and file corporate travel desk support inquiries. |
 | **Line Manager** | Access team approval queue scoped strictly to direct reports and departmental requests; inspect estimated budgets against departmental policies; approve requests with routing to Finance; reject requests with reason comments; and view department travel summaries. |
 | **Finance Officer** | Perform secondary financial review and approval on manager-approved travel requests; review submitted expense claims with attached proof receipts; execute single claim approvals/rejections; and process bulk reimbursement payouts. |
-| **System Admin** | Configure departmental travel policy parameters (domestic/international budget ceilings, allowed flight classes, hard-limit enforcement flags); view complete system audit logs; manage employee directory records (create, edit, delete, CSV batch upload, and CSV template download); and oversee support desk ticketing. |
+| **System Admin** | Configure departmental travel policy parameters (domestic/international budget ceilings, allowed flight classes, hard-limit enforcement flags); view complete system audit logs; manage employee directory records (create with auto-generated temporary credentials & email notification, edit, delete, resend credentials, CSV batch upload, and CSV template download); and oversee support desk ticketing. |
 
 ---
 
