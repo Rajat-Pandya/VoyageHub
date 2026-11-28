@@ -81,6 +81,17 @@ public class AuthService : IAuthService
             });
         }
 
+        if (user.MustChangePassword &&
+            user.TempPasswordExpiresAt.HasValue &&
+            user.TempPasswordExpiresAt.Value <= DateTime.UtcNow)
+        {
+            return (401, new AuthResponseDto
+            {
+                Success = false,
+                Message = "Your temporary password has expired. Please ask an administrator to resend your credentials."
+            });
+        }
+
         var userProfile = new UserProfileDto
         {
             Id = user.Id,
@@ -90,6 +101,7 @@ public class AuthService : IAuthService
             DepartmentId = user.DepartmentId,
             DepartmentName = user.Department?.Name ?? "General",
             ManagerName = user.Manager?.Name,
+            MustChangePassword = user.MustChangePassword,
             RegisteredAt = user.CreatedAt.ToString("o")
         };
 
@@ -182,7 +194,13 @@ public class AuthService : IAuthService
             return (400, new AuthResponseDto { Success = false, Message = "New password is required." });
         }
 
-        var user = await _userRepository.GetByIdAsync(dto.UserId, cancellationToken);
+        if (dto.NewPassword.Length < MinPasswordLength)
+        {
+            return (400, new AuthResponseDto { Success = false, Message = $"New password must be at least {MinPasswordLength} characters long." });
+        }
+
+        var targetUserId = _currentUserService.UserId ?? dto.UserId;
+        var user = await _userRepository.GetByIdAsync(targetUserId, cancellationToken);
         if (user == null)
         {
             return (404, new AuthResponseDto { Success = false, Message = "User not found." });
@@ -204,7 +222,14 @@ public class AuthService : IAuthService
             return (400, new AuthResponseDto { Success = false, Message = "Current password does not match." });
         }
 
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        if (user.MustChangePassword && BCrypt.Net.BCrypt.Verify(dto.NewPassword, user.PasswordHash))
+        {
+            return (400, new AuthResponseDto { Success = false, Message = "New password must be different from your temporary password." });
+        }
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword, 11);
+        user.MustChangePassword = false;
+        user.TempPasswordExpiresAt = null;
 
         await _auditService.LogAsync(
             entityType: "ACCESS",
@@ -218,10 +243,27 @@ public class AuthService : IAuthService
 
         await _userRepository.SaveChangesAsync(cancellationToken);
 
+        var refreshedUser = await _userRepository.GetByEmailWithDetailsAsync(user.Email, cancellationToken) ?? user;
+        var token = _jwtTokenService.GenerateToken(refreshedUser);
+        var userProfile = new UserProfileDto
+        {
+            Id = refreshedUser.Id,
+            Fullname = refreshedUser.Name,
+            Email = refreshedUser.Email,
+            Role = refreshedUser.Role,
+            DepartmentId = refreshedUser.DepartmentId,
+            DepartmentName = refreshedUser.Department?.Name ?? "General",
+            ManagerName = refreshedUser.Manager?.Name,
+            MustChangePassword = false,
+            RegisteredAt = refreshedUser.CreatedAt.ToString("o")
+        };
+
         return (200, new AuthResponseDto
         {
             Success = true,
-            Message = "Password changed successfully."
+            Message = "Password changed successfully.",
+            Token = token,
+            User = userProfile
         });
     }
 
@@ -344,9 +386,11 @@ public class AuthService : IAuthService
             });
         }
 
-        user!.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        user!.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword, 11);
         user.PasswordResetToken = null;
         user.PasswordResetTokenExpires = null;
+        user.MustChangePassword = false;
+        user.TempPasswordExpiresAt = null;
 
         await _auditService.LogAsync(
             entityType: "ACCESS",

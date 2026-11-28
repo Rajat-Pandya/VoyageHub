@@ -17,6 +17,7 @@ public class UserProfileDto
     public string? DepartmentName { get; set; }
     public Guid? DepartmentId { get; set; }
     public string? ManagerName { get; set; }
+    public bool MustChangePassword { get; set; }
     public string RegisteredAt { get; set; } = string.Empty;
 }
 

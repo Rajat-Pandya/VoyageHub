@@ -65,7 +65,9 @@ export class Login implements OnInit {
     this.authService.loginUser(this.email, this.password).subscribe({
       next: (res) => {
         this.isSubmitting.set(false);
-        if (res.user?.role === 'Manager') {
+        if (res.user?.mustChangePassword) {
+          void this.router.navigate(['/change-password']);
+        } else if (res.user?.role === 'Manager') {
           void this.router.navigate(['/approvals']);
         } else if (res.user?.role === 'Finance') {
           void this.router.navigate(['/expenses']);

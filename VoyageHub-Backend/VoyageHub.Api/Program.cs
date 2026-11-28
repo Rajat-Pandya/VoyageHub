@@ -208,6 +208,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 var app = builder.Build();
 
+if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(emailProvider))
+{
+    app.Logger.LogInformation("Email:Provider is not configured; defaulting to None (credential emails disabled).");
+}
+
 var swaggerEnabled = builder.Configuration.GetValue<bool>("Swagger:Enabled", builder.Environment.IsDevelopment());
 
 if (swaggerEnabled)
@@ -237,6 +242,28 @@ app.UseCors("AllowAngularApp");
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
+
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true &&
+        context.User.HasClaim("must_change_password", "true"))
+    {
+        var path = context.Request.Path.Value ?? string.Empty;
+        if (!path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase) &&
+            !path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                message = "Password change required before accessing other resources."
+            });
+            return;
+        }
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapControllers();

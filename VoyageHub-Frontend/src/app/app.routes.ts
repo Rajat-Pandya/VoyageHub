@@ -15,13 +15,15 @@ import { AuditLogs } from './admin/audit-logs/audit-logs';
 import { EmployeeManagement } from './admin/employee-management/employee-management';
 import { Settings } from './settings/settings';
 import { Support } from './support/support';
-import { roleGuard } from './guards/role.guard';
+import { ChangePassword } from './change-password/change-password';
+import { roleGuard, changePasswordGuard } from './guards/role.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
   { path: 'login', component: Login },
   { path: 'forgot-password', component: Login, data: { mode: 'forgot' } },
   { path: 'reset-password', component: ResetPassword },
+  { path: 'change-password', component: ChangePassword, canActivate: [changePasswordGuard] },
   {
     path: '',
     component: AppLayout,

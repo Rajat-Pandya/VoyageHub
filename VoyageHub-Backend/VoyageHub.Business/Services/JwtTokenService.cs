@@ -44,6 +44,11 @@ public class JwtTokenService : IJwtTokenService
             new Claim("departmentId", user.DepartmentId?.ToString() ?? string.Empty)
         };
 
+        if (user.MustChangePassword)
+        {
+            claims.Add(new Claim("must_change_password", "true"));
+        }
+
         var token = new JwtSecurityToken(
             issuer: issuer,
             audience: audience,

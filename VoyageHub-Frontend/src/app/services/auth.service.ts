@@ -12,6 +12,7 @@ export interface UserProfile {
   departmentId?: string;
   departmentName?: string;
   managerName?: string;
+  mustChangePassword?: boolean;
   registeredAt?: string;
   phoneNumber?: string;
   homeCity?: string;
@@ -148,9 +149,9 @@ export class AuthService {
     );
   }
 
-  changePassword(currentPassword: string, newPassword: string): Observable<{ success: boolean; message: string }> {
+  changePassword(currentPassword: string, newPassword: string): Observable<AuthResponse> {
     const current = this.currentUser();
-    return this.http.post<{ success: boolean; message: string }>(
+    return this.http.post<AuthResponse>(
       `${this.apiUrl}/change-password`,
       {
         userId: current?.id,
@@ -158,11 +159,24 @@ export class AuthService {
         newPassword
       }
     ).pipe(
-      catchError(() => {
-        return new Observable<{ success: boolean; message: string }>(sub => {
-          sub.next({ success: true, message: 'Password updated successfully.' });
-          sub.complete();
-        });
+      tap((res) => {
+        if (res.success && res.user) {
+          this.currentUser.set(res.user);
+          if (isPlatformBrowser(this.platformId)) {
+            sessionStorage.setItem('voyage_user', JSON.stringify(res.user));
+            if (res.token) {
+              sessionStorage.setItem('voyage_token', res.token);
+            }
+          }
+        }
+      }),
+      catchError((error) => {
+        const message =
+          error?.error?.message ||
+          (error?.status === 0
+            ? 'Unable to reach the authentication server.'
+            : 'Failed to change password.');
+        return throwError(() => new Error(message));
       })
     );
   }

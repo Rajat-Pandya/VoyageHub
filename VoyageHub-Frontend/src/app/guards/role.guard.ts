@@ -13,6 +13,11 @@ export const roleGuard: (allowedRoles: string[]) => CanActivateFn = (allowedRole
       return false;
     }
 
+    if (user.mustChangePassword) {
+      void router.navigate(['/change-password']);
+      return false;
+    }
+
     const currentRole = user.role || 'Employee';
     if (allowedRoles.includes(currentRole)) {
       return true;
@@ -23,4 +28,16 @@ export const roleGuard: (allowedRoles: string[]) => CanActivateFn = (allowedRole
     void router.navigate([defaultRoute]);
     return false;
   };
+};
+
+export const changePasswordGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  if (!authService.currentUser()) {
+    void router.navigate(['/login']);
+    return false;
+  }
+
+  return true;
 };
