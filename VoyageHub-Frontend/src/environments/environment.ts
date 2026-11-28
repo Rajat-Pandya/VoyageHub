@@ -1,7 +1,6 @@
 export const environment = {
   production: false,
   apiUrl: 'http://localhost:5062/api',
-  demoPassword: 'VoyageDemo2026!',
   demoPersonas: [
     {
       id: 'A1111111-AAAA-AAAA-AAAA-AAAAAAAAAAAA',

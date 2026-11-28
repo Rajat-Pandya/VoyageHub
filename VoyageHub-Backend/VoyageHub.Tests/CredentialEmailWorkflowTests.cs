@@ -29,7 +29,7 @@ public class CredentialEmailWorkflowTests : IDisposable
     private readonly SqliteConnection _connection;
     private readonly AppDbContext _context;
     private readonly IConfiguration _defaultConfig;
-    private readonly ITempPasswordGenerator _generator;
+    private readonly TempPasswordGenerator _generator;
 
     public CredentialEmailWorkflowTests()
     {

@@ -56,7 +56,7 @@ public class EmployeesController : ControllerBase
         }
         if (!string.IsNullOrEmpty(employee?.TemporaryPassword))
         {
-            Response.Headers["Cache-Control"] = "no-store";
+            Response.Headers.CacheControl = "no-store";
         }
         return CreatedAtAction(nameof(GetEmployeeById), new { id = employee!.Id }, employee);
     }
@@ -102,7 +102,7 @@ public class EmployeesController : ControllerBase
         var result = await _employeeService.BatchUploadCsvAsync(stream, cancellationToken);
         if (result.CreatedEmployees.Exists(e => !string.IsNullOrEmpty(e.TemporaryPassword)))
         {
-            Response.Headers["Cache-Control"] = "no-store";
+            Response.Headers.CacheControl = "no-store";
         }
         return Ok(result);
     }
@@ -118,7 +118,7 @@ public class EmployeesController : ControllerBase
 
         if (!string.IsNullOrEmpty(employee?.TemporaryPassword))
         {
-            Response.Headers["Cache-Control"] = "no-store";
+            Response.Headers.CacheControl = "no-store";
         }
 
         return Ok(employee);

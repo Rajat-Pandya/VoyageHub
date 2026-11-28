@@ -37,8 +37,6 @@ export interface ForgotPasswordResponse {
   resetLink?: string;
 }
 
-export const DEMO_PASSWORD = environment.demoPassword;
-
 export function getUserInitials(name?: string | null): string {
   if (!name || !name.trim()) return 'U';
   const parts = name.trim().split(/\s+/);

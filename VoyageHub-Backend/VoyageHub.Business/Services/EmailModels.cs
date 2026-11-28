@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,6 +29,8 @@ public interface IEmailSender
 
 public static class EmailAddressValidator
 {
+    private static readonly SearchValues<char> InvalidControlChars = SearchValues.Create("\r\n\0");
+
     public static bool TryValidate(string? address, out MailboxAddress? parsed, out string? error)
     {
         parsed = null;
@@ -39,7 +42,7 @@ public static class EmailAddressValidator
             return false;
         }
 
-        if (address.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+        if (address.AsSpan().IndexOfAny(InvalidControlChars) >= 0)
         {
             error = "Email address contains invalid control characters.";
             return false;

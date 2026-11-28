@@ -5,7 +5,9 @@ import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { Login } from './login';
-import { AuthService, DEMO_PASSWORD, PRESET_PERSONAS } from '../services/auth.service';
+import { AuthService, PRESET_PERSONAS } from '../services/auth.service';
+
+const TEST_CREDENTIAL = 'test-user-credential';
 
 describe('Login', () => {
   let component: Login;
@@ -61,10 +63,10 @@ describe('Login', () => {
   it('should authenticate user and navigate on submitLogin', () => {
     const navSpy = vi.spyOn(router, 'navigate');
     component.email = 'rohan.sharma@voyagehub.in';
-    component.password = DEMO_PASSWORD;
+    component.password = TEST_CREDENTIAL;
     component.submitLogin();
 
-    expect(mockAuthService.loginUser).toHaveBeenCalledWith('rohan.sharma@voyagehub.in', DEMO_PASSWORD);
+    expect(mockAuthService.loginUser).toHaveBeenCalledWith('rohan.sharma@voyagehub.in', TEST_CREDENTIAL);
     expect(navSpy).toHaveBeenCalledWith(['/dashboard']);
   });
 
@@ -75,7 +77,7 @@ describe('Login', () => {
     }));
     const navSpy = vi.spyOn(router, 'navigate');
     component.email = 'priya.nair@voyagehub.in';
-    component.password = DEMO_PASSWORD;
+    component.password = TEST_CREDENTIAL;
     component.submitLogin();
 
     expect(navSpy).toHaveBeenCalledWith(['/approvals']);

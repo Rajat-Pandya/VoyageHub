@@ -124,7 +124,10 @@ export class ExpenseReview implements OnInit {
 
   getSafeProofUrl(proofPath?: string): SafeResourceUrl | null {
     const url = this.getProofUrl(proofPath);
-    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
+    if (!url || (!url.startsWith('https://') && !url.startsWith('http://') && !url.startsWith('/api/'))) {
+      return null;
+    }
+    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   }
 
   isImageProof(proofPath?: string): boolean {

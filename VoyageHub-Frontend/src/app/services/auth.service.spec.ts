@@ -4,7 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { AuthService, PRESET_PERSONAS, DEMO_PASSWORD } from './auth.service';
+import { AuthService, PRESET_PERSONAS } from './auth.service';
+
+const TEST_CREDENTIAL = 'test-user-credential';
 import { environment } from '../../environments/environment';
 
 describe('AuthService', () => {
@@ -62,7 +64,7 @@ describe('AuthService', () => {
         user: mockUser
       };
 
-      service.loginUser('rohan.sharma@voyagehub.in', DEMO_PASSWORD).subscribe((res) => {
+      service.loginUser('rohan.sharma@voyagehub.in', TEST_CREDENTIAL).subscribe((res) => {
         expect(res.success).toBe(true);
         expect(res.token).toBe('mock-jwt-token-xyz');
         expect(service.currentUser()?.email).toBe('rohan.sharma@voyagehub.in');
@@ -74,7 +76,7 @@ describe('AuthService', () => {
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({
         email: 'rohan.sharma@voyagehub.in',
-        password: DEMO_PASSWORD
+        password: TEST_CREDENTIAL
       });
 
       req.flush(mockResponse);
