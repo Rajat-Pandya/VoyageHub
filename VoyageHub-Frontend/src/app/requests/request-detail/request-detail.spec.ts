@@ -52,6 +52,7 @@ describe('RequestDetail', () => {
     takeApprovalAction: vi.fn().mockReturnValue(of({})),
     uploadExpenseProof: vi.fn().mockReturnValue(of({ proofPath: '/api/expenses/proof/bill.pdf' })),
     attachExpenseProof: vi.fn().mockReturnValue(of({ proofPath: '/api/expenses/proof/bill.pdf' })),
+    getProofBlob: vi.fn().mockReturnValue(of(new Blob(['pdf'], { type: 'application/pdf' }))),
     getProofUrl: vi.fn((p?: string) => p || ''),
     isImageProof: vi.fn().mockReturnValue(false),
     isPdfProof: vi.fn().mockReturnValue(true)
@@ -135,13 +136,22 @@ describe('RequestDetail', () => {
     component.closeTrip();
     expect(mockVoyageService.closeRequest).toHaveBeenCalledWith('req-1');
 
-    component.openProofModal(sampleDetail.expenses[0]);
+    const createObjUrl = vi.fn().mockReturnValue('blob:proof-req');
+    const revokeObjUrl = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: createObjUrl, revokeObjectURL: revokeObjUrl });
+
+    const expenseWithProof = { ...sampleDetail.expenses[0], proofPath: '/api/expenses/proof/bill.pdf' };
+    component.openProofModal(expenseWithProof);
     expect(component.showProofModal()).toBe(true);
+    expect(mockVoyageService.getProofBlob).toHaveBeenCalledWith('/api/expenses/proof/bill.pdf');
+    expect(component.proofPreview.objectUrl()).toBe('blob:proof-req');
     expect(component.getProofUrl('x.pdf')).toBe('x.pdf');
     expect(component.isPdfProof('x.pdf')).toBe(true);
     expect(component.isImageProof('x.pdf')).toBe(false);
     component.closeProofModal();
     expect(component.showProofModal()).toBe(false);
+    expect(revokeObjUrl).toHaveBeenCalledWith('blob:proof-req');
+    vi.unstubAllGlobals();
 
     const file = new File(['abc'], 'receipt.pdf', { type: 'application/pdf' });
     component.onProofFileChange({ target: { files: [file] } } as unknown as Event);

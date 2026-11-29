@@ -3,6 +3,7 @@ import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { VoyageService, ExpenseItem } from '../../services/voyage.service';
+import { ProofPreviewController } from '../../services/proof-preview.helper';
 import { getUserInitials } from '../../services/auth.service';
 
 @Component({
@@ -25,6 +26,7 @@ export class ExpenseReview implements OnInit {
 
   // Receipt preview modal
   readonly previewClaim = signal<ExpenseItem | null>(null);
+  readonly proofPreview = new ProofPreviewController();
   // Reject reason modal
   readonly rejectTarget = signal<ExpenseItem | null>(null);
   rejectionReason = '';
@@ -110,10 +112,16 @@ export class ExpenseReview implements OnInit {
 
   openReceiptModal(claim: ExpenseItem): void {
     this.previewClaim.set(claim);
+    this.proofPreview.load(claim.proofPath);
   }
 
   closeReceiptModal(): void {
+    this.proofPreview.clear();
     this.previewClaim.set(null);
+  }
+
+  openProofInNewTab(proofPath?: string): void {
+    this.proofPreview.openInNewTab(proofPath);
   }
 
   getProofUrl(proofPath?: string): string {

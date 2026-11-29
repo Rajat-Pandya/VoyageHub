@@ -683,7 +683,13 @@
               <div class="proof-viewport">
                 @if (isImageProof(exp.proofPath)) {
                   <div class="image-preview-container">
-                    <img [src]="getProofUrl(exp.proofPath)" alt="Receipt Proof document" class="proof-img-display" />
+                    @if (proofPreview.isLoading()) {
+                      <p>Loading receipt...</p>
+                    } @else if (proofPreview.error(); as err) {
+                      <p>{{ err }}</p>
+                    } @else if (proofPreview.objectUrl(); as src) {
+                      <img [src]="src" alt="Receipt Proof document" class="proof-img-display" />
+                    }
                   </div>
                 } @else if (isPdfProof(exp.proofPath)) {
                   <div class="pdf-preview-box">
@@ -696,14 +702,17 @@
                     </svg>
                     <h4>PDF Bill Attachment</h4>
                     <p><code>{{ exp.proofPath }}</code></p>
-                    <a [href]="getProofUrl(exp.proofPath)" target="_blank" rel="noopener noreferrer" class="btn-dark">
+                    <button type="button" class="btn-dark" (click)="openProofInNewTab(exp.proofPath)">
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
                         <polyline points="15 3 21 3 21 9"/>
                         <line x1="10" y1="14" x2="21" y2="3"/>
                       </svg>
                       Open PDF Document in New Tab
-                    </a>
+                    </button>
+                    @if (proofPreview.error(); as err) {
+                      <p>{{ err }}</p>
+                    }
                   </div>
                 } @else {
                   <div class="receipt-invoice-mock">
@@ -735,9 +744,9 @@
             </div>
             <div class="modal-footer">
               <button type="button" class="btn-secondary" (click)="closeProofModal()">Close Document</button>
-              <a [href]="getProofUrl(exp.proofPath)" target="_blank" rel="noopener noreferrer" class="btn-outline">
+              <button type="button" class="btn-outline" (click)="openProofInNewTab(exp.proofPath)">
                 Open Full Screen
-              </a>
+              </button>
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { VoyageService, TravelRequestDetail, ExpenseItem } from '../../services/voyage.service';
+import { ProofPreviewController } from '../../services/proof-preview.helper';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
@@ -29,6 +30,7 @@ export class RequestDetail implements OnInit {
   readonly showExpenseModal = signal(false);
   readonly showProofModal = signal(false);
   readonly proofToView = signal<ExpenseItem | null>(null);
+  readonly proofPreview = new ProofPreviewController();
   readonly showAttachModal = signal(false);
   readonly targetExpenseForProof = signal<ExpenseItem | null>(null);
 
@@ -410,11 +412,17 @@ export class RequestDetail implements OnInit {
   openProofModal(expense: ExpenseItem): void {
     this.proofToView.set(expense);
     this.showProofModal.set(true);
+    this.proofPreview.load(expense.proofPath);
   }
 
   closeProofModal(): void {
+    this.proofPreview.clear();
     this.showProofModal.set(false);
     this.proofToView.set(null);
+  }
+
+  openProofInNewTab(proofPath?: string): void {
+    this.proofPreview.openInNewTab(proofPath);
   }
 
   openAttachProofModal(expense: ExpenseItem): void {

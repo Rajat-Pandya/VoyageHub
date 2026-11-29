@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface TravelRequestItem {
@@ -314,6 +314,14 @@ export class VoyageService {
       `${this.baseUrl}/expenses/${expenseId}/proof`,
       formData
     );
+  }
+
+  getProofBlob(proofPath?: string): Observable<Blob> {
+    const url = this.getProofUrl(proofPath);
+    if (!url) {
+      return throwError(() => new Error('No receipt proof path provided.'));
+    }
+    return this.http.get(url, { responseType: 'blob' });
   }
 
   getProofUrl(proofPath?: string): string {

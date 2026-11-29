@@ -195,5 +195,16 @@ describe('VoyageService', () => {
     expect(service.isImageProof(undefined)).toBe(false);
     expect(service.isPdfProof('bill.PDF?v=1')).toBe(true);
     expect(service.isPdfProof(undefined)).toBe(false);
+
+    service.getProofBlob('receipt.png').subscribe((blob) => {
+      expect(blob).toBeInstanceOf(Blob);
+    });
+    const proofReq = httpMock.expectOne((r) => r.url.endsWith('/expenses/proof/receipt.png'));
+    expect(proofReq.request.responseType).toBe('blob');
+    proofReq.flush(new Blob(['img'], { type: 'image/png' }));
+
+    let emptyErr: Error | undefined;
+    service.getProofBlob(undefined).subscribe({ error: (e) => (emptyErr = e) });
+    expect(emptyErr?.message).toContain('No receipt proof path');
   });
 });

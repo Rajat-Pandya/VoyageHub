@@ -221,7 +221,13 @@
           <!-- Uploaded Document Visual Preview -->
           @if (isImageProof(claim.proofPath)) {
             <div class="receipt-document-viewport">
-              <img [src]="getProofUrl(claim.proofPath)" alt="Tax Invoice & Receipt Document" class="receipt-preview-img" />
+              @if (proofPreview.isLoading()) {
+                <p>Loading receipt...</p>
+              } @else if (proofPreview.error(); as err) {
+                <div class="no-proof-banner">{{ err }}</div>
+              } @else if (proofPreview.objectUrl(); as src) {
+                <img [src]="src" alt="Tax Invoice & Receipt Document" class="receipt-preview-img" />
+              }
             </div>
           } @else if (isPdfProof(claim.proofPath)) {
             <div class="receipt-pdf-banner">
@@ -237,10 +243,13 @@
                   <code class="proof-filename">{{ claim.proofPath }}</code>
                 </div>
               </div>
-              <a [href]="getProofUrl(claim.proofPath)" target="_blank" rel="noopener noreferrer" class="btn-outline-sm">
+              <button type="button" class="btn-outline-sm" (click)="openProofInNewTab(claim.proofPath)">
                 Open in New Tab
-              </a>
+              </button>
             </div>
+            @if (proofPreview.error(); as err) {
+              <div class="no-proof-banner">{{ err }}</div>
+            }
           } @else {
             <div class="no-proof-banner">No receipt document attached to this claim.</div>
           }

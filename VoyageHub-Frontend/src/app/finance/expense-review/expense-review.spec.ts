@@ -32,6 +32,7 @@ describe('ExpenseReview', () => {
     takeExpenseAction: vi.fn().mockReturnValue(of({ success: true })),
     batchPayout: vi.fn().mockReturnValue(of({ success: true })),
     exportPayoutCsv: vi.fn().mockReturnValue(of(new Blob(['a,b\n1,2\n'], { type: 'text/csv' }))),
+    getProofBlob: vi.fn().mockReturnValue(of(new Blob(['pdf'], { type: 'application/pdf' }))),
     getProofUrl: vi.fn((p?: string) => p || ''),
     isImageProof: vi.fn((p?: string) => Boolean(p?.endsWith('.png'))),
     isPdfProof: vi.fn((p?: string) => Boolean(p?.endsWith('.pdf')))
@@ -69,14 +70,23 @@ describe('ExpenseReview', () => {
   });
 
   it('opens/closes receipt modal and checks proof helpers', () => {
+    const createObjUrl = vi.fn().mockReturnValue('blob:proof-1');
+    const revokeObjUrl = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: createObjUrl, revokeObjectURL: revokeObjUrl });
+
     component.openReceiptModal(sampleClaim);
     expect(component.previewClaim()).toEqual(sampleClaim);
+    expect(mockVoyageService.getProofBlob).toHaveBeenCalledWith(sampleClaim.proofPath);
+    expect(component.proofPreview.objectUrl()).toBe('blob:proof-1');
     expect(component.getProofUrl(sampleClaim.proofPath)).toBe(sampleClaim.proofPath);
     expect(component.isPdfProof(sampleClaim.proofPath)).toBe(true);
     expect(component.isImageProof(sampleClaim.proofPath)).toBe(false);
 
     component.closeReceiptModal();
     expect(component.previewClaim()).toBeNull();
+    expect(component.proofPreview.objectUrl()).toBeNull();
+    expect(revokeObjUrl).toHaveBeenCalledWith('blob:proof-1');
+    vi.unstubAllGlobals();
   });
 
   it('handles loadExpenses error gracefully', () => {
