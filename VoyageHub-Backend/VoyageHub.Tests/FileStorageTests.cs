@@ -6,6 +6,9 @@ using System.Security.Claims;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Azure;
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -164,8 +167,8 @@ public class FileStorageTests : IDisposable
 
         var ok = Assert.IsType<FileStreamResult>(await controller.GetProofFile(blobName));
         Assert.Equal("image/png", ok.ContentType);
-        Assert.Equal("nosniff", httpContext.Response.Headers["X-Content-Type-Options"].ToString());
-        Assert.Equal("private, no-store", httpContext.Response.Headers["Cache-Control"].ToString());
+        Assert.Equal("nosniff", httpContext.Response.Headers.XContentTypeOptions.ToString());
+        Assert.Equal("private, no-store", httpContext.Response.Headers.CacheControl.ToString());
         await ok.FileStream.DisposeAsync();
     }
 
@@ -206,6 +209,90 @@ public class FileStorageTests : IDisposable
     {
         var emptyCfg = new ConfigurationBuilder().Build();
         Assert.Throws<InvalidOperationException>(() => new AzureBlobFileStorage(emptyCfg, isDevelopment: false));
+
+        var connCfg = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Storage:ConnectionString"] = "UseDevelopmentStorage=true",
+                ["Storage:ContainerName"] = "receipts-test"
+            })
+            .Build();
+        Assert.NotNull(new AzureBlobFileStorage(connCfg, isDevelopment: true));
+
+        var urlCfg = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Storage:AccountUrl"] = "https://voyagehubtest.blob.core.windows.net"
+            })
+            .Build();
+        Assert.NotNull(new AzureBlobFileStorage(urlCfg, isDevelopment: false));
+    }
+
+    [Fact]
+    public async Task AzureBlobFileStorage_CrudAndDevelopmentContainerCreation_WorkWithMockedClients()
+    {
+        var containerMock = new Mock<BlobContainerClient>();
+        var blobMock = new Mock<BlobClient>();
+        containerMock.Setup(c => c.GetBlobClient(It.IsAny<string>())).Returns(blobMock.Object);
+        containerMock
+            .Setup(c => c.CreateIfNotExistsAsync(PublicAccessType.None, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Mock.Of<Response<BlobContainerInfo>>());
+
+        blobMock
+            .Setup(b => b.UploadAsync(It.IsAny<Stream>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Mock.Of<Response<BlobContentInfo>>());
+        blobMock
+            .Setup(b => b.DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Response.FromValue(true, Mock.Of<Response>()));
+
+        var devStorage = new AzureBlobFileStorage(containerMock.Object, isDevelopment: true);
+        var blobName = $"{Guid.NewGuid():N}.pdf";
+
+        await devStorage.SaveAsync(blobName, new MemoryStream(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D }), "application/pdf");
+        await devStorage.SaveAsync(blobName, new MemoryStream(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D }), "application/pdf");
+
+        // Cover NullFileStorage no-op fallback
+        await NullFileStorage.Instance.SaveAsync(blobName, new MemoryStream(), "application/pdf");
+        Assert.Null(await NullFileStorage.Instance.OpenReadAsync(blobName));
+        Assert.False(await NullFileStorage.Instance.ExistsAsync(blobName));
+        await NullFileStorage.Instance.DeleteAsync(blobName);
+
+        // CreateIfNotExistsAsync only runs once in Development
+        containerMock.Verify(
+            c => c.CreateIfNotExistsAsync(PublicAccessType.None, null, null, It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        blobMock.Setup(b => b.ExistsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Response.FromValue(true, Mock.Of<Response>()));
+        blobMock.Setup(b => b.OpenReadAsync(It.IsAny<BlobOpenReadOptions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new MemoryStream(new byte[] { 1, 2, 3 }));
+        blobMock.Setup(b => b.OpenReadAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new MemoryStream(new byte[] { 1, 2, 3 }));
+
+        Assert.True(await devStorage.ExistsAsync(blobName));
+        await using (var opened = await devStorage.OpenReadAsync(blobName))
+        {
+            Assert.NotNull(opened);
+        }
+
+        // Missing blob returns null
+        blobMock.Setup(b => b.ExistsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Response.FromValue(false, Mock.Of<Response>()));
+        Assert.Null(await devStorage.OpenReadAsync(blobName));
+
+        // 404 RequestFailedException returns null
+        blobMock.Setup(b => b.ExistsAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RequestFailedException(404, "Not found"));
+        Assert.Null(await devStorage.OpenReadAsync(blobName));
+
+        await devStorage.DeleteAsync(blobName);
+        blobMock.Verify(
+            b => b.DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, null, It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => devStorage.SaveAsync("../bad.pdf", new MemoryStream(), "application/pdf"));
+        await Assert.ThrowsAsync<ArgumentException>(() => devStorage.OpenReadAsync("sub/bad.pdf"));
+        await Assert.ThrowsAsync<ArgumentException>(() => devStorage.DeleteAsync(string.Empty));
     }
 
     [Fact]
@@ -242,5 +329,24 @@ public class FileStorageTests : IDisposable
         var nextBlob = $"{Guid.NewGuid():N}.png";
         var (ok2, _, _) = await svc.AttachProofAsync(expenseId, $"/api/expenses/proof/{nextBlob}");
         Assert.True(ok2);
+    }
+
+    [Fact]
+    public async Task ExpensesController_AttachProof_DeletesUploadedBlob_WhenExpenseNotFound()
+    {
+        var expSvc = new Mock<IExpenseService>();
+        expSvc.Setup(s => s.AttachProofAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((false, "Expense not found.", string.Empty));
+
+        var fakeStorage = new InMemoryFakeFileStorage();
+        var controller = new ExpensesController(expSvc.Object, fakeStorage, new ConfigurationBuilder().Build());
+
+        var pdfBytes = new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34 };
+        await using var stream = new MemoryStream(pdfBytes);
+        var formFile = new FormFile(stream, 0, pdfBytes.Length, "file", "receipt.pdf");
+
+        var result = await controller.AttachProof(Guid.NewGuid(), formFile, CancellationToken.None);
+        Assert.IsType<NotFoundObjectResult>(result);
+        Assert.Single(fakeStorage.DeletedBlobs);
     }
 }

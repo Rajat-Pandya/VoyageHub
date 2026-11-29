@@ -25,19 +25,22 @@ public class AuthService : IAuthService
     private readonly ILogger<AuthService> _logger;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IEmailSender _emailSender;
 
     public AuthService(
         IUserRepository userRepository,
         IAuditService auditService,
         ILogger<AuthService> logger,
         IJwtTokenService jwtTokenService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IEmailSender? emailSender = null)
     {
         _userRepository = userRepository;
         _auditService = auditService;
         _logger = logger;
         _jwtTokenService = jwtTokenService;
         _currentUserService = currentUserService;
+        _emailSender = emailSender ?? new NoneEmailSender();
     }
 
     public async Task<(int StatusCode, AuthResponseDto Response)> LoginAsync(LoginDto dto, CancellationToken cancellationToken = default)
@@ -313,7 +316,14 @@ public class AuthService : IAuthService
 
         await _userRepository.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Password reset link generated for {Email}: {ResetLink}", user.Email, resetLink);
+        if (isDevelopment)
+        {
+            _logger.LogInformation("Password reset link generated for {Email}: {ResetLink}", user.Email, resetLink);
+        }
+        else
+        {
+            await SendPasswordResetEmailAsync(user, resetLink, cancellationToken);
+        }
 
         return (200, new ForgotPasswordResponseDto
         {
@@ -322,6 +332,36 @@ public class AuthService : IAuthService
             ResetToken = isDevelopment ? rawToken : null,
             ResetLink = isDevelopment ? resetLink : null
         });
+    }
+
+    private async Task SendPasswordResetEmailAsync(User user, string resetLink, CancellationToken cancellationToken)
+    {
+        var safeName = System.Net.WebUtility.HtmlEncode(user.Name);
+        var safeLink = System.Net.WebUtility.HtmlEncode(resetLink);
+        const string subject = "VoyageHub Password Reset Instructions";
+        var htmlBody =
+            $"<p>Hello {safeName},</p>" +
+            $"<p>We received a request to reset your VoyageHub password. Click the link below to set a new password (expires in {ResetTokenExpiryMinutes} minutes):</p>" +
+            $"<p><a href=\"{safeLink}\">Reset Your Password</a></p>" +
+            "<p>If you did not request this, you can safely ignore this email.</p>";
+        var textBody =
+            $"Hello {user.Name},\n\n" +
+            $"We received a request to reset your VoyageHub password. Open the link below to set a new password (expires in {ResetTokenExpiryMinutes} minutes):\n\n" +
+            $"{resetLink}\n\n" +
+            "If you did not request this, you can safely ignore this email.";
+
+        try
+        {
+            var result = await _emailSender.SendAsync(user.Email, subject, htmlBody, textBody, cancellationToken);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                _logger.LogInformation("Password reset email processed for {Email} (status={Status}).", user.Email, result.Status);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to dispatch password reset email for {Email}.", user.Email);
+        }
     }
 
     public async Task<(int StatusCode, AuthResponseDto Response)> VerifyResetTokenAsync(

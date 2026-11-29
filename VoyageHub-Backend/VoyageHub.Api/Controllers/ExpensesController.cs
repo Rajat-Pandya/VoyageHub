@@ -233,8 +233,8 @@ public class ExpensesController : ControllerBase
         }
 
         var contentType = ProofFileValidator.GetContentType(cleanName);
-        Response.Headers["X-Content-Type-Options"] = "nosniff";
-        Response.Headers["Cache-Control"] = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "private, no-store";
 
         return File(stream, contentType, cleanName, enableRangeProcessing: true);
     }

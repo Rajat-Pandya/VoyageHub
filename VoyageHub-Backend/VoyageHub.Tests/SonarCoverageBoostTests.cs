@@ -281,12 +281,18 @@ public class SonarCoverageBoostTests
         userRepo.Setup(r => r.GetByEmailAsync("rohan@voyagehub.test", It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
 
+        var emailSenderMock = new Mock<IEmailSender>();
+        emailSenderMock
+            .Setup(e => e.SendAsync("rohan@voyagehub.test", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmailSendResult(EmailDeliveryStatus.Sent, "msg-1"));
+
         var authService = new AuthService(
             userRepo.Object,
             Mock.Of<IAuditService>(),
             Mock.Of<ILogger<AuthService>>(),
             Mock.Of<IJwtTokenService>(),
-            Mock.Of<ICurrentUserService>());
+            Mock.Of<ICurrentUserService>(),
+            emailSenderMock.Object);
 
         var (emptyCode, _) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "" }, true);
         Assert.Equal(400, emptyCode);
@@ -295,13 +301,28 @@ public class SonarCoverageBoostTests
         Assert.Equal(200, unknownCode);
         Assert.Null(unknownResp.ResetToken);
 
-        var (prodCode, prodResp) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "rohan@voyagehub.test" }, false);
+        var (prodCode, prodResp) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "rohan@voyagehub.test" }, false, "https://app.voyagehub.test/");
         Assert.Equal(200, prodCode);
         Assert.Null(prodResp.ResetToken);
+        Assert.Null(prodResp.ResetLink);
+        emailSenderMock.Verify(
+            e => e.SendAsync("rohan@voyagehub.test", It.IsAny<string>(), It.Is<string>(b => b.Contains("https://app.voyagehub.test/reset-password")), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        // Email sender failure in production must not break ForgotPasswordAsync
+        emailSenderMock
+            .Setup(e => e.SendAsync("rohan@voyagehub.test", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("SMTP down"));
+        var (prodFailCode, prodFailResp) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "rohan@voyagehub.test" }, false, "https://app.voyagehub.test/");
+        Assert.Equal(200, prodFailCode);
+        Assert.Null(prodFailResp.ResetToken);
 
         var (devCode, devResp) = await authService.ForgotPasswordAsync(new ForgotPasswordDto { Email = "rohan@voyagehub.test" }, true, "https://app.voyagehub.test/");
         Assert.Equal(200, devCode);
         Assert.False(string.IsNullOrWhiteSpace(devResp.ResetToken));
+        emailSenderMock.Verify(
+            e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
 
         var (verifyEmptyCode, _) = await authService.VerifyResetTokenAsync(new VerifyResetTokenDto { Email = "", Token = "" });
         Assert.Equal(400, verifyEmptyCode);
