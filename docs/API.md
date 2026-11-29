@@ -54,9 +54,9 @@ This document provides a comprehensive catalog of all REST endpoints exposed by 
 | `POST` | `/api/Expenses` | Employee, Manager, Finance, Admin | Submits an itemized expense claim attached to a travel request. | `SubmitExpenseDto` | `200 OK` `ExpenseDto` | `400`, `401`, `403` |
 | `POST` | `/api/Expenses/{id}/action` | Finance, Admin | Approves (`Reimbursed`) or rejects (`Rejected`) an individual expense claim. | `{ "action": "Approve" \| "Reject" }` | `200 OK` `{ "success": true, "message": string }` | `400`, `401`, `403`, `404` |
 | `POST` | `/api/Expenses/batch-payout` | Finance, Admin | Reimburses multiple selected pending expense claims in a single transaction. | `{ "expenseIds": Guid[] }` | `200 OK` `{ "success": true, "message": string }` | `400`, `401`, `403` |
-| `POST` | `/api/Expenses/upload-proof` | Employee, Manager, Finance, Admin | Uploads a receipt document (.pdf, .jpg, .jpeg, .png, .webp $\le 15$MB). | `multipart/form-data` (`file`) | `200 OK` `{ "success": true, "proofPath": string, "fileName": string, "fileUrl": string }` | `400`, `401`, `403` |
-| `POST` | `/api/Expenses/{id}/proof` | Employee, Manager, Finance, Admin | Uploads and directly attaches a receipt proof to an existing expense claim. | `multipart/form-data` (`file`) | `200 OK` `{ "success": true, "proofPath": string, "fileName": string, "fileUrl": string }` | `400`, `401`, `403`, `404` |
-| `GET` | `/api/Expenses/proof/{fileName}` | Employee, Manager, Finance, Admin | Streams the uploaded receipt document with proper MIME type and range support. | None | `200 OK` `FileStreamResult` | `400`, `401`, `403`, `404` |
+| `POST` | `/api/Expenses/upload-proof` | Employee, Manager, Finance, Admin | Uploads a receipt document (.pdf, .png, .jpg, .jpeg $\le 5$MB default, verified by file signature). | `multipart/form-data` (`file`) | `200 OK` `{ "success": true, "proofPath": string, "fileName": string, "fileUrl": string }` | `400`, `401`, `403` |
+| `POST` | `/api/Expenses/{id}/proof` | Employee, Manager, Finance, Admin | Uploads and directly attaches a receipt proof to an existing expense claim (best-effort deletes previous blob). | `multipart/form-data` (`file`) | `200 OK` `{ "success": true, "proofPath": string, "fileName": string, "fileUrl": string }` | `400`, `401`, `403`, `404` |
+| `GET` | `/api/Expenses/proof/{fileName}` | Employee, Manager, Finance, Admin | Streams the uploaded receipt document after ownership check (`X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`). | None | `200 OK` `FileStreamResult` | `400`, `401`, `403`, `404` |
 
 ---
 
@@ -69,7 +69,8 @@ This document provides a comprehensive catalog of all REST endpoints exposed by 
 | `POST` | `/api/Employees` | Admin | Creates a new employee with department and optional manager. | `CreateEmployeeDto` | `201 Created` `EmployeeDto` | `400`, `401`, `403` |
 | `PUT` | `/api/Employees/{id}` | Admin | Updates employee profile information. | `UpdateEmployeeDto` | `200 OK` `EmployeeDto` | `400`, `401`, `403`, `404` |
 | `DELETE`| `/api/Employees/{id}` | Admin | Deletes an employee record. | None | `200 OK` `{ "success": true, "message": string }` | `400`, `401`, `403`, `404` |
-| `POST` | `/api/Employees/batch-upload` | Admin | Parses a CSV stream and batch creates employee records. | `multipart/form-data` (`file`) | `200 OK` `BatchUploadResultDto` | `400`, `401`, `403` |
+| `POST` | `/api/Employees/batch-upload` | Admin | Parses a CSV stream, batch creates employee records, and dispatches credential emails. | `multipart/form-data` (`file`) | `200 OK` `BatchUploadResultDto` | `400`, `401`, `403` |
+| `POST` | `/api/Employees/{id}/resend-credentials` | Admin | Generates a new temporary password and resends onboarding credentials email. | None | `200 OK` `ResendCredentialsResultDto` | `400`, `401`, `403`, `404` |
 | `GET` | `/api/Employees/csv-template` | Anonymous | Downloads a standard CSV employee template file (`employees_template.csv`). | None | `200 OK` `FileContentResult` (`text/csv`) | None |
 
 ---

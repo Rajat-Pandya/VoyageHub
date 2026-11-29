@@ -12,7 +12,7 @@ Run all backend unit and integration tests from the repository root:
 ```powershell
 dotnet test "VoyageHub-Backend\VoyageHub.Tests\VoyageHub.Tests.csproj"
 ```
-*(Executes all **77 passing xUnit tests** in ~2.5 seconds using in-memory and SQLite test databases.)*
+*(Executes all **134 passing xUnit tests** in ~3 seconds using in-memory, SQLite, and fake storage/email test doubles.)*
 
 ### Frontend Test Suite (Angular / Vitest)
 Run all frontend client unit tests from the frontend directory:
@@ -21,7 +21,7 @@ Run all frontend client unit tests from the frontend directory:
 cd "VoyageHub-Frontend"
 npm test
 ```
-*(Executes all **49 passing Vitest tests** in ~4 seconds and generates an LCOV coverage report.)*
+*(Executes all **113 passing Vitest tests** across **21 test files** and generates an LCOV coverage report.)*
 
 ---
 
@@ -31,8 +31,8 @@ VoyageHub measures test coverage locally and imports it into SonarQube Clean as 
 
 | Project | Test Framework | Total Tests | Coverage Tool | Report Output Path | Coverage on New Code |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| **`VoyageHub-Backend`** | xUnit 2.9.3 | **77** | `dotnet-coverage` v18.12 | `VoyageHub-Backend/coverage.xml` | **83.1%** |
-| **`VoyageHub-Frontend`** | Vitest 4.0.8 | **49** | `@vitest/coverage-v8` v4.1.12 | `VoyageHub-Frontend/coverage/AngularBasics/lcov.info` | **100.0%** |
+| **`VoyageHub-Backend`** | xUnit 2.9.3 | **134** | `dotnet-coverage` v18.12 | `VoyageHub-Backend/coverage.xml` | **83.1%** |
+| **`VoyageHub-Frontend`** | Vitest 4.0.8 | **113** | `@vitest/coverage-v8` v4.1.12 | `VoyageHub-Frontend/coverage/AngularBasics/lcov.info` | **100.0%** |
 
 ### How to Regenerate Backend Coverage Report
 ```powershell
@@ -59,7 +59,8 @@ npm test
 | **`AuthServiceTests.cs`** | 5 | Authentication and credential verification: BCrypt password verification, bad password rejection, JWT claims payload construction, and profile update persistence. |
 | **`EmployeesControllerTests.cs`** | 13 | Admin employee management endpoints: list retrieval, profile lookups, creation validation failures, update actions, deletion results, CSV template downloads, and CSV batch upload parsing. |
 | **`EmployeeServiceTests.cs`** | 9 | Employee business service: full name and email validation, duplicate email conflict handling, department assignment, manager association, and CSV stream processing using SQLite in-memory database. |
-| **`ExpensesControllerTests.cs`** | 17 | Expense endpoints: receipt proof document upload, file size validation (>15MB rejection), file extension whitelisting (.exe rejection), receipt streaming (`GetProofFile`), single claim approval/rejection, and batch payout execution. |
+| **`ExpensesControllerTests.cs`** | 17 | Expense endpoints: receipt proof document upload, file size validation (>5MB rejection), file-signature whitelisting (.exe/mismatch rejection), receipt streaming (`GetProofFile`), single claim approval/rejection, and batch payout execution. |
+| **`FileStorageTests.cs`** | — | `IFileStorage` provider selection, `LocalFileStorage` path-traversal rejection, `ProofFileValidator` magic-byte & size checks, startup fail-fast validation, and best-effort blob deletion. |
 | **`ExpenseServiceTests.cs`** | 10 | Expense business logic: pending summary calculations, zero/negative amount rejection, non-existent travel request validation, audit trail attribution, and batch reimbursement status changes. |
 | **`PolicyServiceTests.cs`** | 5 | Policy management: department travel policy retrieval, budget ceiling updates, allowed flight class modifications, and duplicate policy creation prevention per department. |
 | **`RetryPolicyTests.cs`** | 1 | EF Core execution strategy resilience: verifies that `EnableRetryOnFailure` is configured on the SQL Server DbContext options. |
@@ -76,7 +77,8 @@ npm test
 | **`dashboard.spec.ts`** | 4 | Dashboard component initialization: KPI metrics rendering, pending actions display, and responsive activity list layout. |
 | **`employee-management.spec.ts`** | 10 | Admin employee management view: directory table sorting with custom compare functions, department filtering, search input binding, modal form toggling, and CSV upload actions. |
 | **`login.spec.ts`** | 7 | Authentication view: email/password form validation, persona quick-select buttons, submission loading state, and error message banners. |
-| **`role.guard.spec.ts`** | 20 | Client navigation security: route access evaluation across all 4 personas (Employee, Manager, Finance, Admin) for protected routes, redirecting unauthorized users to `/dashboard` or `/login`. |
+| **`proof-preview.helper.spec.ts`** | 2 | Authenticated receipt blob fetching, temporary `URL.createObjectURL` creation/revocation, new-tab opening, and error handling. |
+| **`role.guard.spec.ts`** | 23 | Client navigation security: route access evaluation across all 4 personas (Employee, Manager, Finance, Admin) for protected routes, redirecting unauthorized users to `/dashboard` or `/login`. |
 
 ---
 

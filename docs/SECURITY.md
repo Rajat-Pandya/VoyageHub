@@ -93,11 +93,12 @@ VoyageHub enforces zero-secret exposure across the codebase:
 ## 6. Input Validation & Attack Mitigations
 
 - **ReDoS Prevention**: Regex operations in `EmployeeService.cs` (e.g. employee email validation) specify an explicit execution timeout (`TimeSpan.FromMilliseconds(250)`) and compiled options to prevent catastrophic backtracking and Denial of Service.
-- **File Upload Whitelisting**:
+- **File Upload Whitelisting & Hardening**:
   - Bound directly to `IFormFile? file` parameters to prevent parameter tampering.
-  - Whitelists only approved document and image MIME extensions: `.pdf`, `.jpg`, `.jpeg`, `.png`, `.webp`.
-  - Enforces a strict 15MB file size limit (`15 * 1024 * 1024` bytes).
-  - Sanitizes stored file names using unique GUID prefixes (`$"{Guid.NewGuid():N}_{cleanName}{ext}"`) to prevent path traversal.
+  - Whitelists only `.pdf`, `.png`, `.jpg`, and `.jpeg`, verified by **file signature (magic bytes)** (`ProofFileValidator`) rather than trusting filename extensions.
+  - Enforces a configurable `Storage:MaxFileSizeMb` limit (default `5` MB) at both the request/multipart body limit and validator level.
+  - Stores receipts under a random GUID + validated extension (`{Guid:N}{ext}`) with path-traversal protection in `LocalFileStorage` and private container + `DefaultAzureCredential` in `AzureBlobFileStorage`.
+  - Streams downloads through `GET /api/expenses/proof/{fileName}` with ownership checks (owner, owner's Manager, Finance, Admin) and `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` headers.
 - **SQL Injection Prevention**: All database interactions use Entity Framework Core 10 LINQ queries and parameterized commands. No raw dynamic string concatenation is used for T-SQL execution.
 
 ---
@@ -109,4 +110,4 @@ VoyageHub enforces zero-secret exposure across the codebase:
 | **Client Token Storage in `localStorage`** | Tokens stored in browser `localStorage` are vulnerable to Cross-Site Scripting (XSS) if malicious scripts execute in the client context. | Transition to `HttpOnly`, `SameSite=Strict`, `Secure` cookies with CSRF token exchange. |
 | **No Token Revocation / Refresh Mechanism** | Once issued, a JWT is valid until expiration (`Jwt:ExpiryMinutes`). A compromised token cannot be selectively invalidated before expiry. | Implement a Redis-backed token revocation denylist and short-lived access tokens (15m) with rotating refresh tokens. |
 | **Local Demo Seed Hashes** | `database/VoyageHub_Schema.sql` contains default BCrypt hashes for quick offline onboarding. | Use `database/VoyageHub_Schema.azure.sql` exclusively for hosted deployments and rotate all user credentials immediately. |
-| **Local Disk Receipt Storage** | Receipt files are stored in the server's local file system (`App_Data/Receipts`). | Move to cloud object storage (Azure Blob Storage or AWS S3) with pre-signed URLs for scaled multi-instance deployments. |
+| **Manual Migration of Legacy Local Receipts** | Existing receipts stored on local disk (`App_Data/Receipts`) are not automatically migrated when switching `Storage:Provider` to `AzureBlob`. | Copy legacy files to the private `receipts` container before cutover if historical receipts must remain accessible. |
