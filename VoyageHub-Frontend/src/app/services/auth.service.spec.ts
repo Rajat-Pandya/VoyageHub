@@ -135,12 +135,12 @@ describe('AuthService', () => {
   });
 
   describe('changePassword', () => {
-    it('should update currentUser and sessionStorage token on success', () => {
+    it('should clear session and token on success so user must re-login', () => {
       service.currentUser.set({ ...PRESET_PERSONAS[0], id: 'u-1', mustChangePassword: true });
+      sessionStorage.setItem('voyage_token', 'old-jwt-token');
 
       service.changePassword('TempPass1!', 'NewSecurePass1!').subscribe((res) => {
         expect(res.success).toBe(true);
-        expect(res.user?.mustChangePassword).toBe(false);
       });
 
       const req = httpMock.expectOne(`${environment.apiUrl}/auth/change-password`);
@@ -158,8 +158,8 @@ describe('AuthService', () => {
         user: { ...PRESET_PERSONAS[0], id: 'u-1', mustChangePassword: false }
       });
 
-      expect(service.currentUser()?.mustChangePassword).toBe(false);
-      expect(service.getToken()).toBe('new-jwt-token');
+      expect(service.currentUser()).toBeNull();
+      expect(service.getToken()).toBeNull();
     });
 
     it('should propagate error message when changePassword fails', () => {

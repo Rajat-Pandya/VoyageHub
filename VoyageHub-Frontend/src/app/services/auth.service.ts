@@ -158,14 +158,8 @@ export class AuthService {
       }
     ).pipe(
       tap((res) => {
-        if (res.success && res.user) {
-          this.currentUser.set(res.user);
-          if (isPlatformBrowser(this.platformId)) {
-            sessionStorage.setItem('voyage_user', JSON.stringify(res.user));
-            if (res.token) {
-              sessionStorage.setItem('voyage_token', res.token);
-            }
-          }
+        if (res.success) {
+          this.logout();
         }
       }),
       catchError((error) => {

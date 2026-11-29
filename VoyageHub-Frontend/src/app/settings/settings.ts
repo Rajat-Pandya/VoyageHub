@@ -133,12 +133,12 @@ export class Settings implements OnInit {
 
     this.isSaving.set(true);
     this.authService.changePassword(this.currentPassword, this.newPassword).subscribe({
-      next: (res) => {
+      next: () => {
         this.isSaving.set(false);
         this.currentPassword = '';
         this.newPassword = '';
         this.confirmPassword = '';
-        this.showToast(res.message || 'Password changed successfully!');
+        void this.router.navigate(['/login']);
       },
       error: (err) => {
         this.isSaving.set(false);

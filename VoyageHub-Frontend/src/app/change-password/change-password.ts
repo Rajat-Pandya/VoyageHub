@@ -43,8 +43,7 @@ export class ChangePassword {
     this.authService.changePassword(this.currentPassword, this.newPassword).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        const target = this.authService.getRoleDefaultRoute();
-        void this.router.navigate([target]);
+        void this.router.navigate(['/login']);
       },
       error: (err) => {
         this.isSubmitting.set(false);

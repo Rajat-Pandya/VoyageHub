@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -89,10 +89,12 @@ describe('Settings', () => {
     component.changePassword();
     expect(component.passwordError).toBe('New password and confirmation do not match.');
 
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     component.confirmPassword = 'NewPassword1!';
     component.changePassword();
     expect(authServiceMock.changePassword).toHaveBeenCalledWith('OldPassword1!', 'NewPassword1!');
-    expect(component.toastMessage()).toBe('Password updated!');
+    expect(navSpy).toHaveBeenCalledWith(['/login']);
 
     authServiceMock.changePassword.mockReturnValueOnce(throwError(() => new Error('Wrong password')));
     component.currentPassword = 'Bad';

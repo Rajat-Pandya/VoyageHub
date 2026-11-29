@@ -58,7 +58,7 @@ describe('ChangePassword', () => {
     expect(authServiceMock.changePassword).not.toHaveBeenCalled();
   });
 
-  it('submits valid password change and navigates to default route', () => {
+  it('submits valid password change and navigates to login', () => {
     const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     component.currentPassword = 'TempPassword1!';
     component.newPassword = 'NewPassword1!';
@@ -66,7 +66,7 @@ describe('ChangePassword', () => {
     component.submit();
 
     expect(authServiceMock.changePassword).toHaveBeenCalledWith('TempPassword1!', 'NewPassword1!');
-    expect(navSpy).toHaveBeenCalledWith(['/dashboard']);
+    expect(navSpy).toHaveBeenCalledWith(['/login']);
   });
 
   it('shows backend error on failure', () => {
