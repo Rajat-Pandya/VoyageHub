@@ -194,6 +194,8 @@ public class FileStorageTests : IDisposable
 
         await storage.DeleteAsync(blob);
         Assert.False(await storage.ExistsAsync(blob));
+        await storage.DeleteAsync(blob); // no-op when already deleted
+        Assert.Equal("application/octet-stream", ProofFileValidator.GetContentType("unknown.xyz"));
 
         await Assert.ThrowsAsync<ArgumentException>(() => storage.OpenReadAsync("../escape.pdf"));
         await Assert.ThrowsAsync<ArgumentException>(() => storage.SaveAsync("dir/file.pdf", new MemoryStream(), "application/pdf"));
@@ -329,6 +331,12 @@ public class FileStorageTests : IDisposable
         var nextBlob = $"{Guid.NewGuid():N}.png";
         var (ok2, _, _) = await svc.AttachProofAsync(expenseId, $"/api/expenses/proof/{nextBlob}");
         Assert.True(ok2);
+
+        // Same proof path skips DeleteAsync; GetExpenseByProofFileNameAsync delegates to repo
+        var (ok3, _, _) = await svc.AttachProofAsync(expenseId, $"/api/expenses/proof/{nextBlob}");
+        Assert.True(ok3);
+        repoMock.Setup(r => r.GetByProofFileNameAsync(nextBlob, It.IsAny<CancellationToken>())).ReturnsAsync(expense);
+        Assert.Same(expense, await svc.GetExpenseByProofFileNameAsync(nextBlob));
     }
 
     [Fact]

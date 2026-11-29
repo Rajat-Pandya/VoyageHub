@@ -286,10 +286,13 @@ public class SonarCoverageBoostTests
             .Setup(e => e.SendAsync("rohan@voyagehub.test", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EmailSendResult(EmailDeliveryStatus.Sent, "msg-1"));
 
+        var loggerMock = new Mock<ILogger<AuthService>>();
+        loggerMock.Setup(l => l.IsEnabled(LogLevel.Information)).Returns(true);
+
         var authService = new AuthService(
             userRepo.Object,
             Mock.Of<IAuditService>(),
-            Mock.Of<ILogger<AuthService>>(),
+            loggerMock.Object,
             Mock.Of<IJwtTokenService>(),
             Mock.Of<ICurrentUserService>(),
             emailSenderMock.Object);
