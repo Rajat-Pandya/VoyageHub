@@ -42,6 +42,9 @@ export class EmployeeManagement implements OnInit {
     role: 'Employee',
     departmentName: '',
     managerId: '',
+    employeeCode: '',
+    phoneNumber: '',
+    homeCity: '',
     password: ''
   };
 
@@ -135,6 +138,9 @@ export class EmployeeManagement implements OnInit {
       role: 'Employee',
       departmentName: '',
       managerId: '',
+      employeeCode: '',
+      phoneNumber: '',
+      homeCity: '',
       password: ''
     };
     this.showAddEditModal.set(true);
@@ -149,6 +155,9 @@ export class EmployeeManagement implements OnInit {
       role: emp.role,
       departmentName: emp.departmentName || '',
       managerId: emp.managerId || '',
+      employeeCode: emp.employeeCode || '',
+      phoneNumber: emp.phoneNumber || '',
+      homeCity: emp.homeCity || '',
       password: ''
     };
     this.showAddEditModal.set(true);
@@ -179,6 +188,9 @@ export class EmployeeManagement implements OnInit {
         role: this.employeeForm.role,
         departmentName: this.employeeForm.departmentName.trim() || undefined,
         managerId: this.employeeForm.managerId || undefined,
+        employeeCode: this.employeeForm.employeeCode.trim() || undefined,
+        phoneNumber: this.employeeForm.phoneNumber.trim() || undefined,
+        homeCity: this.employeeForm.homeCity.trim() || undefined,
         password: this.employeeForm.password.trim() || undefined
       };
 
@@ -201,7 +213,10 @@ export class EmployeeManagement implements OnInit {
         email: this.employeeForm.email.trim(),
         role: this.employeeForm.role,
         departmentName: this.employeeForm.departmentName.trim() || undefined,
-        managerId: this.employeeForm.managerId || undefined
+        managerId: this.employeeForm.managerId || undefined,
+        employeeCode: this.employeeForm.employeeCode.trim() || undefined,
+        phoneNumber: this.employeeForm.phoneNumber.trim() || undefined,
+        homeCity: this.employeeForm.homeCity.trim() || undefined
       };
 
       this.voyageService.createEmployee(payload).subscribe({

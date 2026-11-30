@@ -13,6 +13,9 @@ public class EmployeeDto
     public string? DepartmentName { get; set; }
     public Guid? ManagerId { get; set; }
     public string? ManagerName { get; set; }
+    public string? EmployeeCode { get; set; }
+    public string? PhoneNumber { get; set; }
+    public string? HomeCity { get; set; }
     public bool MustChangePassword { get; set; }
     public DateTime? TempPasswordExpiresAt { get; set; }
     public string CredentialsEmailStatus { get; set; } = "NotSent";
@@ -29,6 +32,9 @@ public class CreateEmployeeDto
     public Guid? DepartmentId { get; set; }
     public string? DepartmentName { get; set; }
     public Guid? ManagerId { get; set; }
+    public string? EmployeeCode { get; set; }
+    public string? PhoneNumber { get; set; }
+    public string? HomeCity { get; set; }
 }
 
 public class UpdateEmployeeDto
@@ -40,6 +46,9 @@ public class UpdateEmployeeDto
     public Guid? DepartmentId { get; set; }
     public string? DepartmentName { get; set; }
     public Guid? ManagerId { get; set; }
+    public string? EmployeeCode { get; set; }
+    public string? PhoneNumber { get; set; }
+    public string? HomeCity { get; set; }
 }
 
 public class BatchRowResultDto

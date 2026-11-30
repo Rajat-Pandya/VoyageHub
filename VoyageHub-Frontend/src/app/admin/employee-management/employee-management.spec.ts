@@ -207,8 +207,16 @@ describe('EmployeeManagement', () => {
     it('should handle edit save, delete flow, invalid CSV, and template download', () => {
       component.openEditModal(mockEmployees[0]);
       component.employeeForm.name = 'Rohan Updated';
+      component.employeeForm.employeeCode = 'VH-EMP-1042';
+      component.employeeForm.phoneNumber = '+91 98201 44521';
+      component.employeeForm.homeCity = 'Mumbai (BOM)';
       component.saveEmployee();
-      expect(mockVoyageService.updateEmployee).toHaveBeenCalledWith('emp-1', expect.objectContaining({ name: 'Rohan Updated' }));
+      expect(mockVoyageService.updateEmployee).toHaveBeenCalledWith('emp-1', expect.objectContaining({
+        name: 'Rohan Updated',
+        employeeCode: 'VH-EMP-1042',
+        phoneNumber: '+91 98201 44521',
+        homeCity: 'Mumbai (BOM)'
+      }));
       expect(component.showAddEditModal()).toBe(false);
 
       component.openDeleteModal(mockEmployees[0]);

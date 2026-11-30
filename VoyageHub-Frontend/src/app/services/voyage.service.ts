@@ -479,6 +479,9 @@ export interface EmployeeItem {
   departmentName?: string;
   managerId?: string;
   managerName?: string;
+  employeeCode?: string;
+  phoneNumber?: string;
+  homeCity?: string;
   mustChangePassword?: boolean;
   tempPasswordExpiresAt?: string;
   credentialsEmailStatus?: string;
@@ -494,6 +497,9 @@ export interface CreateEmployeePayload {
   departmentId?: string;
   departmentName?: string;
   managerId?: string;
+  employeeCode?: string;
+  phoneNumber?: string;
+  homeCity?: string;
 }
 
 export interface UpdateEmployeePayload {
@@ -504,6 +510,9 @@ export interface UpdateEmployeePayload {
   departmentId?: string;
   departmentName?: string;
   managerId?: string;
+  employeeCode?: string;
+  phoneNumber?: string;
+  homeCity?: string;
 }
 
 export interface BatchRowResult {

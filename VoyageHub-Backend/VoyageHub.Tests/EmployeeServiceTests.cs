@@ -71,7 +71,10 @@ public class EmployeeServiceTests : IDisposable
             Name = "John Doe",
             Email = "john.doe@example.com",
             Role = "Employee",
-            DepartmentName = "Sales Operations"
+            DepartmentName = "Sales Operations",
+            EmployeeCode = " VH-EMP-1001 ",
+            PhoneNumber = " +91 98201 44521 ",
+            HomeCity = " Mumbai (BOM) "
         };
 
         var (success, message, created) = await _employeeService.CreateEmployeeAsync(dto);
@@ -81,11 +84,17 @@ public class EmployeeServiceTests : IDisposable
         Assert.Equal("John Doe", created.Name);
         Assert.Equal("john.doe@example.com", created.Email);
         Assert.Equal("Sales Operations", created.DepartmentName);
+        Assert.Equal("VH-EMP-1001", created.EmployeeCode);
+        Assert.Equal("+91 98201 44521", created.PhoneNumber);
+        Assert.Equal("Mumbai (BOM)", created.HomeCity);
 
         // Verify persisted in DB
         var userInDb = await _context.Users.Include(u => u.Department).FirstOrDefaultAsync(u => u.Email == "john.doe@example.com");
         Assert.NotNull(userInDb);
         Assert.Equal("Sales Operations", userInDb.Department?.Name);
+        Assert.Equal("VH-EMP-1001", userInDb.EmployeeCode);
+        Assert.Equal("+91 98201 44521", userInDb.PhoneNumber);
+        Assert.Equal("Mumbai (BOM)", userInDb.HomeCity);
     }
 
     [Fact]
@@ -195,7 +204,10 @@ public class EmployeeServiceTests : IDisposable
             Name = "Updated Name",
             Email = "updated@example.com",
             Role = "Manager",
-            DepartmentName = "Product Management"
+            DepartmentName = "Product Management",
+            EmployeeCode = "VH-EMP-2002",
+            PhoneNumber = "+91 98765 43210",
+            HomeCity = "Bengaluru (BLR)"
         };
 
         var (success, message, updated) = await _employeeService.UpdateEmployeeAsync(user.Id, updateDto);
@@ -206,6 +218,9 @@ public class EmployeeServiceTests : IDisposable
         Assert.Equal("updated@example.com", updated.Email);
         Assert.Equal("Manager", updated.Role);
         Assert.Equal("Product Management", updated.DepartmentName);
+        Assert.Equal("VH-EMP-2002", updated.EmployeeCode);
+        Assert.Equal("+91 98765 43210", updated.PhoneNumber);
+        Assert.Equal("Bengaluru (BLR)", updated.HomeCity);
     }
 
     [Fact]

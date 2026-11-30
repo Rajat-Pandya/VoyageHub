@@ -35,6 +35,15 @@ public class User
     [ForeignKey(nameof(ManagerId))]
     public User? Manager { get; set; }
 
+    [MaxLength(50)]
+    public string? EmployeeCode { get; set; }
+
+    [MaxLength(30)]
+    public string? PhoneNumber { get; set; }
+
+    [MaxLength(100)]
+    public string? HomeCity { get; set; }
+
     public ICollection<User> Subordinates { get; set; } = new List<User>();
 
     [MaxLength(255)]

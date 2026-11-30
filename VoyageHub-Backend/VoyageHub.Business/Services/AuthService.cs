@@ -95,18 +95,7 @@ public class AuthService : IAuthService
             });
         }
 
-        var userProfile = new UserProfileDto
-        {
-            Id = user.Id,
-            Fullname = user.Name,
-            Email = user.Email,
-            Role = user.Role,
-            DepartmentId = user.DepartmentId,
-            DepartmentName = user.Department?.Name ?? "General",
-            ManagerName = user.Manager?.Name,
-            MustChangePassword = user.MustChangePassword,
-            RegisteredAt = user.CreatedAt.ToString("o")
-        };
+        var userProfile = MapToUserProfileDto(user);
 
         var token = _jwtTokenService.GenerateToken(user);
 
@@ -123,16 +112,7 @@ public class AuthService : IAuthService
     {
         var users = await _userRepository.GetAllPersonasAsync(cancellationToken);
 
-        return users.Select(u => new UserProfileDto
-        {
-            Id = u.Id,
-            Fullname = u.Name,
-            Email = u.Email,
-            Role = u.Role,
-            DepartmentId = u.DepartmentId,
-            DepartmentName = u.Department != null ? u.Department.Name : "General",
-            RegisteredAt = u.CreatedAt.ToString("o")
-        }).ToList();
+        return users.Select(u => MapToUserProfileDto(u, mustChangePassword: false)).ToList();
     }
 
     public async Task<(int StatusCode, AuthResponseDto Response)> UpdateProfileAsync(UpdateProfileDto dto, CancellationToken cancellationToken = default)
@@ -157,6 +137,14 @@ public class AuthService : IAuthService
         {
             user.Name = dto.Fullname.Trim();
         }
+        if (dto.PhoneNumber != null)
+        {
+            user.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();
+        }
+        if (dto.HomeCity != null)
+        {
+            user.HomeCity = string.IsNullOrWhiteSpace(dto.HomeCity) ? null : dto.HomeCity.Trim();
+        }
 
         await _auditService.LogAsync(
             entityType: "ACCESS",
@@ -170,17 +158,7 @@ public class AuthService : IAuthService
 
         await _userRepository.SaveChangesAsync(cancellationToken);
 
-        var userProfile = new UserProfileDto
-        {
-            Id = user.Id,
-            Fullname = user.Name,
-            Email = user.Email,
-            Role = user.Role,
-            DepartmentId = user.DepartmentId,
-            DepartmentName = user.Department?.Name ?? "General",
-            ManagerName = user.Manager?.Name,
-            RegisteredAt = user.CreatedAt.ToString("o")
-        };
+        var userProfile = MapToUserProfileDto(user, mustChangePassword: false);
 
         return (200, new AuthResponseDto
         {
@@ -248,18 +226,7 @@ public class AuthService : IAuthService
 
         var refreshedUser = await _userRepository.GetByEmailWithDetailsAsync(user.Email, cancellationToken) ?? user;
         var token = _jwtTokenService.GenerateToken(refreshedUser);
-        var userProfile = new UserProfileDto
-        {
-            Id = refreshedUser.Id,
-            Fullname = refreshedUser.Name,
-            Email = refreshedUser.Email,
-            Role = refreshedUser.Role,
-            DepartmentId = refreshedUser.DepartmentId,
-            DepartmentName = refreshedUser.Department?.Name ?? "General",
-            ManagerName = refreshedUser.Manager?.Name,
-            MustChangePassword = false,
-            RegisteredAt = refreshedUser.CreatedAt.ToString("o")
-        };
+        var userProfile = MapToUserProfileDto(refreshedUser, mustChangePassword: false);
 
         return (200, new AuthResponseDto
         {
@@ -473,5 +440,24 @@ public class AuthService : IAuthService
         var storedHashBytes = Encoding.UTF8.GetBytes(user.PasswordResetToken);
 
         return CryptographicOperations.FixedTimeEquals(submittedHashBytes, storedHashBytes);
+    }
+
+    private static UserProfileDto MapToUserProfileDto(User user, bool? mustChangePassword = null)
+    {
+        return new UserProfileDto
+        {
+            Id = user.Id,
+            Fullname = user.Name,
+            Email = user.Email,
+            Role = user.Role,
+            DepartmentId = user.DepartmentId,
+            DepartmentName = user.Department?.Name ?? "General",
+            ManagerName = user.Manager?.Name,
+            EmployeeCode = user.EmployeeCode,
+            PhoneNumber = user.PhoneNumber,
+            HomeCity = user.HomeCity,
+            MustChangePassword = mustChangePassword ?? user.MustChangePassword,
+            RegisteredAt = user.CreatedAt.ToString("o")
+        };
     }
 }

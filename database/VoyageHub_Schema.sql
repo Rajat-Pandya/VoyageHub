@@ -41,6 +41,9 @@ CREATE TABLE dbo.USERS (
     Role NVARCHAR(50) NOT NULL DEFAULT 'Employee', -- Employee, Manager, Finance, Admin
     DepartmentId UNIQUEIDENTIFIER NULL,
     ManagerId UNIQUEIDENTIFIER NULL,
+    EmployeeCode NVARCHAR(50) NULL,
+    PhoneNumber NVARCHAR(30) NULL,
+    HomeCity NVARCHAR(100) NULL,
     PasswordResetToken NVARCHAR(255) NULL,
     PasswordResetTokenExpires DATETIME2 NULL,
     MustChangePassword BIT NOT NULL DEFAULT 0,

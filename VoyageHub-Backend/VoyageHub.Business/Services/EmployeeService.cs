@@ -138,6 +138,9 @@ public class EmployeeService : IEmployeeService
             Role = role,
             DepartmentId = deptId,
             ManagerId = dto.ManagerId,
+            EmployeeCode = NormalizeOptional(dto.EmployeeCode),
+            PhoneNumber = NormalizeOptional(dto.PhoneNumber),
+            HomeCity = NormalizeOptional(dto.HomeCity),
             MustChangePassword = true,
             TempPasswordExpiresAt = expiresAt,
             CredentialsEmailStatus = "NotSent",
@@ -266,6 +269,10 @@ public class EmployeeService : IEmployeeService
         {
             user.ManagerId = null;
         }
+
+        user.EmployeeCode = NormalizeOptional(dto.EmployeeCode);
+        user.PhoneNumber = NormalizeOptional(dto.PhoneNumber);
+        user.HomeCity = NormalizeOptional(dto.HomeCity);
 
         if (!string.IsNullOrWhiteSpace(dto.Password))
         {
@@ -645,6 +652,9 @@ public class EmployeeService : IEmployeeService
             DepartmentName = u.Department != null ? u.Department.Name : "General",
             ManagerId = u.ManagerId,
             ManagerName = u.Manager != null ? u.Manager.Name : null,
+            EmployeeCode = u.EmployeeCode,
+            PhoneNumber = u.PhoneNumber,
+            HomeCity = u.HomeCity,
             MustChangePassword = u.MustChangePassword,
             TempPasswordExpiresAt = u.TempPasswordExpiresAt,
             CredentialsEmailStatus = u.CredentialsEmailStatus,
@@ -652,6 +662,9 @@ public class EmployeeService : IEmployeeService
             CreatedAt = u.CreatedAt
         };
     }
+
+    private static string? NormalizeOptional(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private async Task<EmailSendResult> SendCredentialsEmailAsync(
         User user,
