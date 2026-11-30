@@ -34,6 +34,26 @@ VoyageHub is currently deployed on **Microsoft Azure**:
 
 ---
 
+## Screenshots
+
+| Login | Employee Dashboard |
+| :---: | :---: |
+| ![Login](docs/screenshots/Login.png) | ![Employee Dashboard](docs/screenshots/Employee-Dashboard.png) |
+
+| New Travel Request & Policy Check | Request Timeline & Stays |
+| :---: | :---: |
+| ![New Travel Request](docs/screenshots/New-Travel-Request.png) | ![Request Timeline](docs/screenshots/Request-Timeline.png) |
+
+| Manager Approval Queue | Finance Expense Review |
+| :---: | :---: |
+| ![Manager Approvals](docs/screenshots/Manager-Approvals.png) | ![Finance Expenses](docs/screenshots/Finance-Expenses.png) |
+
+| Admin Analytics | Employee Directory |
+| :---: | :---: |
+| ![Admin Analytics](docs/screenshots/Admin-Analytics.png) | ![Employee Directory](docs/screenshots/Admin-Directory.png) |
+
+---
+
 ## Tech Stack & Versions
 
 - **Backend (API & Business Core)**:
