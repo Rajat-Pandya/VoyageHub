@@ -2,6 +2,21 @@
 
 All notable changes to the VoyageHub project implemented across branches are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] - 2026-11-30
+
+### Added & Changed
+- **Employee Profile Directory Fields (`EmployeeCode`, `PhoneNumber`, `HomeCity`)**:
+  - Added nullable `EmployeeCode` (`NVARCHAR(50)`), `PhoneNumber` (`NVARCHAR(30)`), and `HomeCity` (`NVARCHAR(100)`) columns to `dbo.USERS` via idempotent patch `database/patches/002_user_profile_fields.sql` and updated `VoyageHub_Schema.sql` / `VoyageHub_Schema.azure.sql`.
+  - Updated `User`, `EmployeeDto`, `CreateEmployeeDto`, `UpdateEmployeeDto`, `UserProfileDto`, `EmployeeService`, and `AuthService` (shared `MapToUserProfileDto` helper) to persist and return profile details.
+  - Added **Employee ID Code**, **Contact Phone / WhatsApp**, and **Base City / Home Airport** inputs to the Admin Employee Directory Add/Edit modal (`employee-management`), syncing with Settings → Personal Profile.
+- **Admin Support Ticket Visibility**:
+  - Enabled `Admin` role users to view support tickets submitted by all users in `/support` and `GET /api/Support/tickets`.
+- **Backdated Trip Self-Paid Enforcement**:
+  - Automatically sets backdated travel requests to `SelfPaid` and locks the funding mode toggle in the new-request workflow.
+- **UI & Login Cleanup**:
+  - Removed the Okta SSO option from the login page.
+  - Moved inline progress bar styling in `new-request.html` to external CSS (`new-request.css`).
+
 ## [feature/blob-receipts] - 2026-11-28
 
 ### Added & Changed

@@ -36,7 +36,7 @@ flowchart TD
 3. Under **Compute + Storage**, choose **Apply free offer** (100,000 vCore seconds/month, 32 GB storage).
 4. In **Networking**, enable **Allow Azure services and resources to access this server**, and add your client IP address.
 5. In SQL Server Management Studio (SSMS) or Azure Data Studio, connect to the database and execute [database/VoyageHub_Schema.azure.sql](database/VoyageHub_Schema.azure.sql).
-   - **Upgrading an existing live database:** Run [database/patches/001_user_credentials_email.sql](database/patches/001_user_credentials_email.sql) once in SSMS **before** deploying the new API code (additive, idempotent, preserves all existing users with `MustChangePassword = 0`).
+   - **Upgrading an existing live database:** Run [database/patches/001_user_credentials_email.sql](database/patches/001_user_credentials_email.sql) and [database/patches/002_user_profile_fields.sql](database/patches/002_user_profile_fields.sql) in order in SSMS **before** deploying the new API code (both are additive, idempotent, and preserve all existing users).
 6. **Set Seed User Passwords**: Use the `tools/HashPassword` utility to generate BCrypt hashes for production users:
    ```powershell
    echo "YourSecureAdminPassword2026!" | dotnet run --project tools/HashPassword

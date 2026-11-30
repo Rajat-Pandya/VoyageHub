@@ -12,7 +12,7 @@ Run all backend unit and integration tests from the repository root:
 ```powershell
 dotnet test "VoyageHub-Backend\VoyageHub.Tests\VoyageHub.Tests.csproj"
 ```
-*(Executes all **134 passing xUnit tests** in ~3 seconds using in-memory, SQLite, and fake storage/email test doubles.)*
+*(Executes all **137 passing xUnit tests** in ~4 seconds using in-memory, SQLite, and fake storage/email test doubles.)*
 
 ### Frontend Test Suite (Angular / Vitest)
 Run all frontend client unit tests from the frontend directory:
@@ -21,7 +21,7 @@ Run all frontend client unit tests from the frontend directory:
 cd "VoyageHub-Frontend"
 npm test
 ```
-*(Executes all **113 passing Vitest tests** across **21 test files** and generates an LCOV coverage report.)*
+*(Executes all **114 passing Vitest tests** across **21 test files** and generates an LCOV coverage report.)*
 
 ---
 
@@ -31,8 +31,8 @@ VoyageHub measures test coverage locally and imports it into SonarQube Clean as 
 
 | Project | Test Framework | Total Tests | Coverage Tool | Report Output Path | Coverage on New Code |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| **`VoyageHub-Backend`** | xUnit 2.9.3 | **134** | `dotnet-coverage` v18.12 | `VoyageHub-Backend/coverage.xml` | **83.1%** |
-| **`VoyageHub-Frontend`** | Vitest 4.0.8 | **113** | `@vitest/coverage-v8` v4.1.12 | `VoyageHub-Frontend/coverage/AngularBasics/lcov.info` | **100.0%** |
+| **`VoyageHub-Backend`** | xUnit 2.9.3 | **137** | `dotnet-coverage` v18.12 | `VoyageHub-Backend/coverage.xml` | **83.1%** |
+| **`VoyageHub-Frontend`** | Vitest 4.0.8 | **114** | `@vitest/coverage-v8` v4.1.12 | `VoyageHub-Frontend/coverage/AngularBasics/lcov.info` | **100.0%** |
 
 ### How to Regenerate Backend Coverage Report
 ```powershell

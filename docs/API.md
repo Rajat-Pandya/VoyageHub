@@ -90,7 +90,7 @@ This document provides a comprehensive catalog of all REST endpoints exposed by 
 
 | Method | Path | Required Role | Description | Request Body | Response (Success) | Error Codes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/Support/tickets` | Employee, Manager, Finance, Admin | Lists support tickets filtered by user, status, or search query. | Query params: `status`, `search` | `200 OK` `SupportTicketDto[]` | `401`, `403` |
+| `GET` | `/api/Support/tickets` | Employee, Manager, Finance, Admin | Lists support tickets (all users for `Admin`; caller's own tickets for other roles), filtered by `status` or `search`. | Query params: `status`, `search` | `200 OK` `SupportTicketDto[]` | `401`, `403` |
 | `GET` | `/api/Support/tickets/{id}` | Employee, Manager, Finance, Admin | Retrieves ticket details by ID. | None | `200 OK` `SupportTicketDto` | `401`, `403`, `404` |
 | `POST` | `/api/Support/tickets` | Employee, Manager, Finance, Admin | Opens a new support inquiry ticket (`#TICK-xxxx`). | `CreateSupportTicketDto` | `200 OK` `SupportTicketDto` | `400`, `401`, `403` |
 | `POST` | `/api/Support/tickets/{id}/status` | Manager, Finance, Admin | Updates resolution status and notes for a ticket. | `UpdateTicketStatusDto` | `200 OK` `SupportTicketDto` | `400`, `401`, `403`, `404` |

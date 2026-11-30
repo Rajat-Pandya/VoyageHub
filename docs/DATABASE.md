@@ -35,6 +35,13 @@ erDiagram
         string Role "nvarchar(50)"
         guid DepartmentId FK "nullable"
         guid ManagerId FK "nullable"
+        string EmployeeCode "nvarchar(50) nullable"
+        string PhoneNumber "nvarchar(30) nullable"
+        string HomeCity "nvarchar(100) nullable"
+        bool MustChangePassword "bit"
+        datetime2 TempPasswordExpiresAt "nullable"
+        string CredentialsEmailStatus "nvarchar(30)"
+        datetime2 CredentialsEmailSentAt "nullable"
         string PasswordResetToken "nvarchar(200) nullable"
         datetime2 PasswordResetTokenExpires "nullable"
         datetime2 CreatedAt
@@ -199,3 +206,8 @@ To reset the database back to clean baseline seed data:
 sqlcmd -S ".\SQLEXPRESS06" -d master -E -i "database\VoyageHub_Schema.sql"
 ```
 *(This script drops and recreates tables if they exist, resetting all test travel requests, approval queues, and expense records to default state.)*
+
+### Incremental Schema Patches (Existing Databases)
+When upgrading an existing database without dropping tables, apply the idempotent patches in `database/patches/` in numerical order:
+1. `database/patches/001_user_credentials_email.sql` — adds onboarding credential email tracking columns to `dbo.USERS`.
+2. `database/patches/002_user_profile_fields.sql` — adds `EmployeeCode`, `PhoneNumber`, and `HomeCity` to `dbo.USERS`.
