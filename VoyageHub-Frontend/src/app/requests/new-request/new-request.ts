@@ -5,6 +5,13 @@ import { FormsModule } from '@angular/forms';
 import { PolicyConfig, VoyageService } from '../../services/voyage.service';
 import { AuthService } from '../../services/auth.service';
 
+const TRANSPORT_CLASS_OPTIONS: Record<string, readonly string[]> = {
+  Flight: ['Economy (Standard)', 'Economy+', 'Business', 'First Class'],
+  Train: ['Sleeper (SL)', 'AC 3 Tier (3A)', 'AC 2 Tier (2A)', 'AC 1st Class (1A)', 'AC Chair Car (CC)', 'Executive Chair Car (EC)'],
+  Cab: ['AC Sedan', 'Non-AC Sedan / Hatchback', 'AC SUV / Innova', 'Luxury / Executive'],
+  Bus: ['AC Seater', 'Non-AC Seater', 'AC Sleeper / Volvo', 'Non-AC Sleeper']
+};
+
 @Component({
   selector: 'app-new-request',
   imports: [RouterLink, CommonModule, FormsModule],
@@ -50,6 +57,18 @@ export class NewRequest implements OnInit {
       next: (policy) => this.myPolicy.set(policy),
       error: () => this.myPolicy.set(null)
     });
+  }
+
+  get availableTravelClasses(): readonly string[] {
+    return TRANSPORT_CLASS_OPTIONS[this.transportMode] ?? TRANSPORT_CLASS_OPTIONS['Flight'];
+  }
+
+  onTransportModeChange(mode: string): void {
+    this.transportMode = mode;
+    const options = this.availableTravelClasses;
+    if (!options.includes(this.travelClass)) {
+      this.travelClass = options[0];
+    }
   }
 
   get activeBudgetLimit(): number {

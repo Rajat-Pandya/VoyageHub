@@ -152,15 +152,6 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="travelClass">Travel Class Preference</label>
-            <select id="travelClass" [(ngModel)]="travelClass" class="form-select" title="Travel Class Preference" aria-label="Travel Class Preference">
-              <option value="Economy (Standard)">Economy (Standard)</option>
-              <option value="Economy+">Economy+</option>
-              <option value="Business">Business</option>
-            </select>
-          </div>
-
           <div class="form-group full-col">
             <label for="detailedJustification">Detailed Justification</label>
             <textarea id="detailedJustification" [(ngModel)]="detailedJustification" rows="4" placeholder="Explain the business necessity for this trip..." class="form-textarea" title="Detailed Justification" aria-label="Detailed Justification"></textarea>
@@ -212,11 +203,25 @@
           <div class="form-grid">
             <div class="form-group">
               <label for="transportMode">Transport Mode</label>
-              <select id="transportMode" [(ngModel)]="transportMode" class="form-select" title="Transport Mode" aria-label="Transport Mode">
+              <select
+                id="transportMode"
+                [ngModel]="transportMode"
+                (ngModelChange)="onTransportModeChange($event)"
+                class="form-select"
+                title="Transport Mode"
+                aria-label="Transport Mode">
                 <option value="Flight">Flight</option>
                 <option value="Train">Train</option>
                 <option value="Cab">Cab / Car Rental</option>
                 <option value="Bus">Bus</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="travelClass">Travel Class</label>
+              <select id="travelClass" [(ngModel)]="travelClass" class="form-select" title="Travel Class" aria-label="Travel Class">
+                @for (cls of availableTravelClasses; track cls) {
+                  <option [value]="cls">{{ cls }}</option>
+                }
               </select>
             </div>
             <div class="form-group">

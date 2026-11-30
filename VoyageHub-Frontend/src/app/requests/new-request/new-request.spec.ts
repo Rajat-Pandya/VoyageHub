@@ -66,6 +66,19 @@ describe('NewRequest', () => {
     component.travelClass = 'Business';
     expect(component.isClassExceeded).toBe(true);
     expect(component.policyAlertMessage).toContain('allowed class');
+
+    component.onTransportModeChange('Train');
+    expect(component.availableTravelClasses).toContain('Sleeper (SL)');
+    expect(component.availableTravelClasses).toContain('AC 1st Class (1A)');
+    expect(component.travelClass).toBe('Sleeper (SL)');
+
+    component.onTransportModeChange('Cab');
+    expect(component.availableTravelClasses).toContain('AC Sedan');
+    expect(component.availableTravelClasses).toContain('Non-AC Sedan / Hatchback');
+
+    component.onTransportModeChange('Bus');
+    expect(component.availableTravelClasses).toContain('AC Seater');
+    expect(component.availableTravelClasses).toContain('AC Sleeper / Volvo');
   });
 
   it('calculates itemizedTotal and syncs estimated budget', () => {
