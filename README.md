@@ -10,6 +10,19 @@
 
 ---
 
+## Live Production Deployment
+
+VoyageHub is currently deployed on **Microsoft Azure**:
+
+- **Live Web App (Azure Static Web Apps)**: [https://lemon-water-0afa0230f.3.azurestaticapps.net](https://lemon-water-0afa0230f.3.azurestaticapps.net)
+- **Backend API (Azure App Service — Central India)**: `https://voyagehub-api-f7dzcjbgdmb5e6gv.centralindia-01.azurewebsites.net`
+- **Database & Receipt Storage**: Azure SQL Database (`AngularAuthDb`) + Azure Blob Storage (`Storage:Provider=AzureBlob`)
+
+> [!NOTE]
+> Free-tier Azure App Service and Azure SQL Serverless instances auto-sleep during idle periods. The first request after inactivity may take 30–60 seconds to warm up.
+
+---
+
 ## Key Features by User Persona
 
 | Persona | Core Capabilities |
@@ -168,10 +181,10 @@ npm test
 
 | Persona | Email | Local Password | Default Department |
 | :--- | :--- | :--- | :--- |
-| **System Admin** | `admin@voyagehub.in` | `VoyageHub@2026` | Administration |
-| **Line Manager** | `priya.nair@voyagehub.in` | `VoyageHub@2026` | Product Management |
-| **Finance Officer** | `vikram.mehta@voyagehub.in` | `VoyageHub@2026` | Finance & Accounts |
-| **Employee** | `aarav.patel@voyagehub.in` | `VoyageHub@2026` | Engineering |
+| **System Admin** | `admin@voyagehub.in` | `VoyageDemo2026!` | Executive |
+| **Line Manager** | `priya.nair@voyagehub.in` | `VoyageDemo2026!` | Sales |
+| **Finance Officer** | `vikram.malhotra@voyagehub.in` | `VoyageDemo2026!` | Sales |
+| **Employee** | `rohan.sharma@voyagehub.in` | `VoyageDemo2026!` | Sales |
 
 ---
 

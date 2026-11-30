@@ -9,7 +9,8 @@ This runbook provides an evaluator, reviewer, or interviewer with a step-by-step
 Complete these steps 10–15 minutes before beginning the demonstration:
 
 - [ ] **1. Warm-Up Cloud Services (if using hosted Azure deployment)**:
-  - Open `https://api-voyagehub-<unique>.azurewebsites.net/` in browser. Expect `"VoyageHub API is running."`
+  - Open `https://voyagehub-api-f7dzcjbgdmb5e6gv.centralindia-01.azurewebsites.net/` in browser. Expect `"VoyageHub API is running."`
+  - Open the hosted frontend at `https://lemon-water-0afa0230f.3.azurestaticapps.net`.
   - Allow 30–60 seconds if App Service F1 or Azure SQL is spinning up from cold sleep.
 - [ ] **2. Local Fallback Verification (Recommended)**:
   - Open a PowerShell terminal and verify local backend starts cleanly:
@@ -41,7 +42,7 @@ Complete these steps 10–15 minutes before beginning the demonstration:
 ### Step-by-Step Click Path
 1. **Sign In**:
    - Navigate to `http://localhost:4200/login`.
-   - Click the **Employee (Aarav Patel)** quick-select persona chip (or enter `aarav.patel@voyagehub.in` / `VoyageHub@2026`).
+   - Click the **Employee (Rohan Sharma)** quick-select persona chip (or enter `rohan.sharma@voyagehub.in` / `VoyageDemo2026!`).
    - Click **Sign In**. Redirects to `/dashboard`.
 2. **Dashboard Overview**:
    - Observe personal KPI metrics (Active Trips, Draft Requests, Pending Approvals, Pending Expenses).
@@ -170,6 +171,6 @@ Complete these steps 10–15 minutes before beginning the demonstration:
 
 | Issue Encountered | Root Cause | Immediate Remediation |
 | :--- | :--- | :--- |
-| **Hosted API returns 500 or times out** | Azure SQL free tier or App Service F1 is sleeping from inactivity. | Send a warm-up GET request to `https://api-voyagehub-<unique>.azurewebsites.net/` and wait 45 seconds for cold start. |
+| **Hosted API returns 500 or times out** | Azure SQL free tier or App Service F1 is sleeping from inactivity. | Send a warm-up GET request to `https://voyagehub-api-f7dzcjbgdmb5e6gv.centralindia-01.azurewebsites.net/` and wait 45 seconds for cold start. |
 | **CORS error in browser console** | Frontend origin does not match `Cors:AllowedOrigins`. | Switch immediately to local development setup (`http://localhost:4200` $\rightarrow$ `http://localhost:5062`). |
-| **User persona shows "Invalid credentials"** | Cloud database seed used disabled passwords. | Use the local SQL Server setup where pre-computed BCrypt hashes match `VoyageHub@2026`. |
+| **User persona shows "Invalid credentials"** | Cloud database seed used disabled passwords. | Use the local SQL Server setup where pre-computed BCrypt hashes match `VoyageDemo2026!`. |

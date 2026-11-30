@@ -2,6 +2,12 @@
 
 This guide covers deployment architectures, configuration keys, free-tier hosting options, and pre-demo operational checklists for VoyageHub.
 
+## Current Live Deployment (Microsoft Azure)
+
+- **Frontend (Azure Static Web Apps)**: [https://lemon-water-0afa0230f.3.azurestaticapps.net](https://lemon-water-0afa0230f.3.azurestaticapps.net)
+- **Backend API (Azure App Service — Central India)**: `https://voyagehub-api-f7dzcjbgdmb5e6gv.centralindia-01.azurewebsites.net`
+- **Database & Receipt Storage**: Azure SQL Database (`AngularAuthDb`) + Azure Blob Storage (`Storage:Provider=AzureBlob`)
+
 ---
 
 ## 1. Evaluated Hosting Options & Free-Tier Architectures

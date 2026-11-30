@@ -187,7 +187,7 @@ VoyageHub maintains two schema scripts with distinct cloud-safety characteristic
 | Dimension | `database/VoyageHub_Schema.sql` (Local Development) | `database/VoyageHub_Schema.azure.sql` (Hosted / Azure SQL) |
 | :--- | :--- | :--- |
 | **Database Creation** | Includes `CREATE DATABASE [AngularAuthDb]` and `USE [AngularAuthDb]` statements. | Omits database creation and `USE` statements (unsupported in Azure SQL managed pools). |
-| **Seeded User Passwords** | Seeds active BCrypt password hashes (`VoyageHub@2026`) for immediate offline development. | Seeds disabled placeholder `'DISABLED-SET-VIA-DEPLOYMENT-MD'` to prevent accidental default credentials in cloud environments. |
+| **Seeded User Passwords** | Seeds active BCrypt password hashes (`VoyageDemo2026!`) for immediate offline development. | Seeds disabled placeholder `'DISABLED-SET-VIA-DEPLOYMENT-MD'` to prevent accidental default credentials in cloud environments. |
 | **Usage Context** | Local SQL Server Express instances or Docker SQL Server containers. | Azure SQL Database (Free Offer) or hosted production databases. |
 
 ---
