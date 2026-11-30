@@ -119,6 +119,16 @@ describe('NewRequest', () => {
     expect(mockVoyageService.createRequest).toHaveBeenCalledWith(
       expect.objectContaining({ isInternational: true, saveAsDraft: true })
     );
+
+    component.selfPaidItinerary = false;
+    component.onStartDateChange('2020-01-01');
+    expect(component.isBackdatedTrip).toBe(true);
+    expect(component.selfPaidItinerary).toBe(true);
+    component.endDate = '2020-01-03';
+    component.submitRequest();
+    expect(mockVoyageService.createRequest).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selfPaidItinerary: true, saveAsDraft: false })
+    );
   });
 
   it('handles createRequest error', () => {

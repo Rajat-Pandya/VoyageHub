@@ -27,6 +27,7 @@ export class Support implements OnInit {
   readonly activeTab = signal<'submit' | 'tickets' | 'faq' | 'directory'>('submit');
   readonly toastMessage = signal<string | null>(null);
   readonly isSubmitting = signal(false);
+  readonly isAdmin = computed(() => this.authService.currentUser()?.role === 'Admin');
 
   // Tickets
   readonly tickets = signal<SupportTicket[]>([]);
@@ -116,7 +117,8 @@ export class Support implements OnInit {
 
   loadTickets(): void {
     const user = this.authService.currentUser();
-    this.voyageService.getSupportTickets(undefined, user?.id).subscribe({
+    const userIdFilter = this.isAdmin() ? undefined : user?.id;
+    this.voyageService.getSupportTickets(undefined, userIdFilter).subscribe({
       next: (data) => {
         if (Array.isArray(data)) {
           this.tickets.set(data);

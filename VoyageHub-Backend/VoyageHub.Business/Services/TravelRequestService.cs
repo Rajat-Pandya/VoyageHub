@@ -334,7 +334,9 @@ public class TravelRequestService : ITravelRequestService
             }
         }
 
-        if (dto.SelfPaidItinerary && !dto.SaveAsDraft)
+        var isBackdated = dto.StartDate.Date < DateTime.UtcNow.Date;
+        var effectiveSelfPaid = dto.SelfPaidItinerary || isBackdated;
+        if (effectiveSelfPaid && !dto.SaveAsDraft)
         {
             foreach (var seg in request.ItinerarySegments.Where(s => s.Cost > 0))
             {

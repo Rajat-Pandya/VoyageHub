@@ -138,6 +138,40 @@ public class TravelRequestValidationTests
     }
 
     [Fact]
+    public async Task CreateRequestAsync_WhenBackdated_AutomaticallyCreatesSelfPaidExpenses()
+    {
+        var empId = Guid.NewGuid();
+        var employee = new User { Id = empId, Name = "Aarav Patel", Department = new Department { Id = Guid.NewGuid(), Name = "Engineering" } };
+        _travelRepoMock.Setup(r => r.GetEmployeeWithDepartmentAndManagerAsync(empId, It.IsAny<CancellationToken>())).ReturnsAsync(employee);
+        _travelRepoMock.Setup(r => r.GetCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(11);
+
+        TravelRequest? captured = null;
+        _travelRepoMock.Setup(r => r.AddAsync(It.IsAny<TravelRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<TravelRequest, CancellationToken>((tr, _) => captured = tr);
+
+        var dto = new CreateTravelRequestDto
+        {
+            Destination = "Mumbai",
+            Purpose = "Client Visit",
+            StartDate = DateTime.UtcNow.Date.AddDays(-5),
+            EndDate = DateTime.UtcNow.Date.AddDays(-3),
+            EstimatedBudget = 15000m,
+            SaveAsDraft = false,
+            SelfPaidItinerary = false,
+            Segments = new List<CreateSegmentDto>
+            {
+                new() { Mode = "Flight", Carrier = "IndiGo", Origin = "BLR", Destination = "BOM", Cost = 8000m }
+            }
+        };
+
+        var (success, _, _) = await _travelRequestService.CreateRequestAsync(dto, empId);
+        Assert.True(success);
+        Assert.NotNull(captured);
+        Assert.Single(captured!.Expenses);
+        Assert.Equal(8000m, captured.Expenses.First().Amount);
+    }
+
+    [Fact]
     public async Task SubmitExpenseAsync_WhenAmountZeroOrNegative_ReturnsValidationError()
     {
         // Arrange

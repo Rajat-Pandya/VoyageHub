@@ -47,6 +47,7 @@ describe('Support', () => {
   });
 
   it('loads tickets and travel requests and filters FAQs and tickets', () => {
+    expect(voyageServiceMock.getSupportTickets).toHaveBeenCalledWith(undefined, 'emp-1');
     expect(component.tickets().length).toBe(1);
     expect(component.travelRequests().length).toBe(1);
     expect(component.openTicketCount()).toBe(1);
@@ -100,5 +101,15 @@ describe('Support', () => {
     voyageServiceMock.getSupportTickets.mockReturnValueOnce(throwError(() => new Error('Err')));
     component.loadTickets();
     expect(component.tickets()).toEqual([]);
+  });
+
+  it('loads all users tickets when signed in as Admin', () => {
+    const authService = TestBed.inject(AuthService) as unknown as { currentUser: ReturnType<typeof signal> };
+    authService.currentUser.set({ ...PRESET_PERSONAS[0], id: 'admin-1', role: 'Admin' });
+    voyageServiceMock.getSupportTickets.mockClear();
+
+    component.loadTickets();
+    expect(component.isAdmin()).toBe(true);
+    expect(voyageServiceMock.getSupportTickets).toHaveBeenCalledWith(undefined, undefined);
   });
 });

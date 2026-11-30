@@ -138,7 +138,7 @@
           <div class="form-group">
             <label for="startDate">Travel Dates</label>
             <div class="dates-range-row">
-              <input id="startDate" type="date" [(ngModel)]="startDate" class="form-input" title="Start Date" aria-label="Start Date" />
+              <input id="startDate" type="date" [ngModel]="startDate" (ngModelChange)="onStartDateChange($event)" class="form-input" title="Start Date" aria-label="Start Date" />
               <span class="to-separator">to</span>
               <input id="endDate" type="date" [(ngModel)]="endDate" class="form-input" title="End Date" aria-label="End Date" />
             </div>
@@ -185,7 +185,8 @@
               type="button"
               class="trip-type-btn"
               [class.active]="!selfPaidItinerary"
-              (click)="selfPaidItinerary = false">
+              [disabled]="isBackdatedTrip"
+              (click)="!isBackdatedTrip && (selfPaidItinerary = false)">
               Company / Travel Desk (Direct-Billed)
             </button>
             <button
@@ -196,6 +197,11 @@
               Self-Paid (Auto-Claim Reimbursement)
             </button>
           </div>
+          @if (isBackdatedTrip) {
+            <p class="step-desc backdated-hint">
+              Backdated trips are automatically set to <strong>Self-Paid</strong> for reimbursement and cannot be direct-billed.
+            </p>
+          }
         </div>
 
         <div class="segment-block">

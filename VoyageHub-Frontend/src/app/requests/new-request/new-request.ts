@@ -71,6 +71,22 @@ export class NewRequest implements OnInit {
     }
   }
 
+  get isBackdatedTrip(): boolean {
+    if (!this.startDate) return false;
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return this.startDate < `${yyyy}-${mm}-${dd}`;
+  }
+
+  onStartDateChange(value: string): void {
+    this.startDate = value;
+    if (this.isBackdatedTrip) {
+      this.selfPaidItinerary = true;
+    }
+  }
+
   get activeBudgetLimit(): number {
     const policy = this.myPolicy();
     if (!policy) return 0;
@@ -194,13 +210,13 @@ export class NewRequest implements OnInit {
       purpose: this.tripPurpose.trim(),
       destination: this.destinationCity.trim(),
       isInternational: this.isInternational,
+      selfPaidItinerary: this.isBackdatedTrip ? true : this.selfPaidItinerary,
       startDate: this.startDate,
       endDate: this.endDate,
       estimatedBudget: this.estimatedBudget,
       travelClass: this.travelClass,
       justification: this.detailedJustification,
       saveAsDraft: saveAsDraft,
-      selfPaidItinerary: this.selfPaidItinerary,
       segments,
       stays
     };

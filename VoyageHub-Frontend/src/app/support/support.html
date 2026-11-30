@@ -50,7 +50,7 @@
         <line x1="16" y1="17" x2="8" y2="17"/>
         <polyline points="10 9 9 9 8 9"/>
       </svg>
-      My Tickets
+      {{ isAdmin() ? 'All Tickets' : 'My Tickets' }}
       @if (openTicketCount() > 0) {
         <span class="tab-badge">{{ openTicketCount() }}</span>
       }
@@ -153,7 +153,7 @@
     <div class="support-card fade-in">
       <div class="filter-header-row">
         <div>
-          <h2>Your Support Inquiries</h2>
+          <h2>{{ isAdmin() ? 'All Support Inquiries' : 'Your Support Inquiries' }}</h2>
           <p class="card-desc">Track real-time status and resolutions from the Corporate Travel Desk</p>
         </div>
 
@@ -194,7 +194,12 @@
                   <td><strong class="ticket-code">{{ tk.ticketCode }}</strong></td>
                   <td>
                     <div class="ticket-subject-title">{{ tk.subject }}</div>
-                    <div class="ticket-category-sub">{{ tk.category }}</div>
+                    <div class="ticket-category-sub">
+                      {{ tk.category }}
+                      @if (isAdmin() && tk.userName) {
+                        <span> &bull; {{ tk.userName }}</span>
+                      }
+                    </div>
                   </td>
                   <td>
                     @if (tk.requestCode) {
