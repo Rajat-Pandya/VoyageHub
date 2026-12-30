@@ -8,8 +8,7 @@
 
 **VoyageHub** is an enterprise **Corporate Travel & Expense Management System** that coordinates business travel requests, policy compliance checks, sequential 2-tier approvals, itemized expense reimbursements with hardened receipt proof storage, employee directory onboarding, support ticketing, spend analytics, and immutable audit logging.
 
-- **Live Frontend (Azure Static Web Apps):** `https://lemon-water-0afa0230f.3.azurestaticapps.net`
-- **Live Backend API (Azure App Service — Central India):** `https://voyagehub-api-f7dzcjbgdmb5e6gv.centralindia-01.azurewebsites.net`
+- **Cloud Hosting Status:** Previous free-trial Azure demo (`lemon-water-0afa0230f.3.azurestaticapps.net` / `voyagehub-api-f7dzcjbgdmb5e6gv.centralindia-01.azurewebsites.net`) is offline (free Azure trial ended); Azure deployment configs & CI/CD remain intact for redeployment.
 - **Local Frontend:** `http://localhost:4200` | **Local API:** `http://localhost:5062` (Swagger at `/swagger` in Development)
 
 ---

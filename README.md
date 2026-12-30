@@ -10,16 +10,14 @@
 
 ---
 
-## Live Production Deployment
-
-VoyageHub is currently deployed on **Microsoft Azure**:
-
-- **Live Web App (Azure Static Web Apps)**: [https://lemon-water-0afa0230f.3.azurestaticapps.net](https://lemon-water-0afa0230f.3.azurestaticapps.net)
-- **Backend API (Azure App Service — Central India)**: `https://voyagehub-api-f7dzcjbgdmb5e6gv.centralindia-01.azurewebsites.net`
-- **Database & Receipt Storage**: Azure SQL Database (`AngularAuthDb`) + Azure Blob Storage (`Storage:Provider=AzureBlob`)
+## Cloud Deployment Status (Microsoft Azure)
 
 > [!NOTE]
-> Free-tier Azure App Service and Azure SQL Serverless instances auto-sleep during idle periods. The first request after inactivity may take 30–60 seconds to warm up.
+> **Hosted Demo Offline:** The public Microsoft Azure demo previously hosted under a free trial (`lemon-water-0afa0230f.3.azurestaticapps.net` / `voyagehub-api-f7dzcjbgdmb5e6gv.centralindia-01.azurewebsites.net`) is **no longer active** because the free Azure trial has ended.
+>
+> All Azure deployment code, GitHub Actions CI/CD workflows, and configuration remain intact in the repository. To run VoyageHub now, follow the **Local Setup** steps below, or deploy to your own Azure subscription using [DEPLOYMENT.md](DEPLOYMENT.md).
+
+- **Target Azure Stack**: Azure Static Web Apps (Angular CSR), Azure App Service (ASP.NET Core 10 API), Azure SQL Database (`AngularAuthDb`), and Azure Blob Storage (`Storage:Provider=AzureBlob`)
 
 ---
 
